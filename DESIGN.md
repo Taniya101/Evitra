@@ -110,11 +110,15 @@ Reassignment never deletes the old assignment — it is ended, so the history of
 2. **Intake verification.** The server re-hashes the file (MD5, SHA-1, SHA-256).
    Browser hash ≠ server hash → rejected (corrupted / tampered in transit).
    Server hash ≠ acquisition hash → rejected (not the acquired evidence).
-3. **Encrypt at rest.** Each file is encrypted with its own random key (AES-256-GCM). That key is
-   wrapped by a master key held only in the environment. Files are stored under random names,
-   outside the web root, without execute permission.
-4. **Examine.** Before each analysis run the file is re-hashed to prove the tools ran on the
-   verified evidence.
+3. **Encrypt at rest.** Each file is encrypted with its own random key (AES-256-GCM) *while it streams
+   in*, so the plaintext is never written to the evidence folder. That key is wrapped by a master key
+   held only in the environment, with the stored file name as associated data. Files are stored under
+   random names (`<random>.bin`, mode 0600), outside the web root. Rejected uploads are deleted
+   immediately; only the rejection and both hashes are kept, in the audit log.
+4. **Examine.** Every time the file is decrypted (download now, analysis in step 5) it is re-hashed
+   and compared with the intake SHA-256 before anything is released; a mismatch or failed GCM tag is
+   refused and recorded as `evidence.integrity_failure`. Only the assigned examiner and reviewer may
+   download, always as `application/octet-stream` attachments.
 5. **Report.** The report is hashed; the reviewer approves it.
 6. **Dispose (crypto-shred).** On custodian approval the file's key is destroyed and the ciphertext
    deleted. Without the key any leftover copy (backups, SSD remnants) is unreadable.

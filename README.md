@@ -23,8 +23,8 @@ blockchain so anyone can verify them without trusting EviTra's server.
 | 1 | Foundation — config, layout, security headers, CI | ✅ Done |
 | 2 | Authentication — invites, Argon2id, TOTP, roles | ✅ Done |
 | 3 | Cases, workflow, audit log | ✅ Done |
-| 4 | Evidence intake and encryption | ⏳ Next |
-| 5 | Analysis tools (isolated worker) | — |
+| 4 | Evidence intake and encryption | ✅ Done |
+| 5 | Analysis tools (isolated worker) | ⏳ Next |
 | 6 | Reports, peer review, disposal | — |
 | 7 | Blockchain anchoring | — |
 | 8 | Receipts and public Verify page | — |
@@ -79,6 +79,19 @@ pip-audit -r requirements.txt
   hash of the previous entry. Auditors can re-verify the whole chain in one click.
 - **Append-only in the database itself:** triggers in SQLite and PostgreSQL reject any `UPDATE`,
   `DELETE` or `TRUNCATE` on the audit table — tested in CI.
+
+## Evidence intake
+
+- **Two independent hashes:** the submitter's browser computes SHA-256 before upload; the server computes
+  MD5, SHA-1 and SHA-256 while the file streams in. If they differ, the upload was damaged or altered
+  in transit and is rejected.
+- **Acquisition-hash check:** the hash from the imaging log (FTK Imager, Cellebrite…) must match, or the
+  file is rejected as not being the acquired evidence. Rejections are recorded in the audit log too.
+- **Encrypted as it is written:** every working copy gets its own AES-256-GCM key; the key is wrapped
+  with the master key. Files are stored under random names with owner-only permissions.
+- **File-signature check:** magic bytes are compared with the extension (an `.exe` renamed to `.jpg` is flagged).
+- **Controlled download:** only the assigned examiner and reviewer can download. The file is decrypted,
+  re-hashed and compared with the intake SHA-256 before a single byte is released; every download is logged.
 
 ## Security checks on every push
 

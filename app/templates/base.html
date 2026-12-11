@@ -54,7 +54,11 @@
     {% endif %}
     <span class="ctx-sep"></span>
     <span class="ctx-label">Evidence</span>
-    <span class="ctx-value muted">—</span>
+    {% if case is defined and case %}
+      <span class="ctx-value">{{ case.evidence | length }} item(s)</span>
+    {% else %}
+      <span class="ctx-value muted">—</span>
+    {% endif %}
     {% else %}
     <span class="ctx-value muted">Public verification — no account needed</span>
     {% endif %}

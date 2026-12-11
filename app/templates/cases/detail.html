@@ -29,6 +29,35 @@
     </dl>
     {% endcall %}
 
+    {% call panel("Evidence items", case.evidence | length ~ " items · working copies, encrypted at rest") %}
+      {% call table(["Item", "Description", "Size", "Hashes (server)", "Acquisition check", "Signature", ""]) %}
+        {% for e in case.evidence %}
+          <tr>
+            <td class="mono nowrap">{{ e.label }}</td>
+            <td class="ev-desc">{{ e.description }}<br><span class="muted small">{{ e.original_filename }} · {{ e.imaging_tool }}</span></td>
+            <td class="mono nowrap">{{ e.size_bytes | filesizeformat }}</td>
+            <td class="mono small hash-list">
+              <span title="{{ e.sha256 }}">SHA-256 {{ e.sha256[:12] }}…</span>
+              <span title="{{ e.sha1 }}">SHA-1 {{ e.sha1[:12] }}…</span>
+              <span title="{{ e.md5 }}">MD5 {{ e.md5[:12] }}…</span>
+            </td>
+            <td><span class="badge badge-ok">{{ e.acquisition_label }} match</span></td>
+            <td class="small {{ 'prio-urgent' if 'mismatch' in (e.file_signature or '') }}">{{ e.file_signature }}</td>
+            <td>
+              {% if can_download(e) %}
+                <a class="btn btn-small" href="{{ url_for('evidence.download', evidence_id=e.id) }}">Download</a>
+              {% else %}<span class="badge">{{ e.status_label }}</span>{% endif %}
+            </td>
+          </tr>
+        {% else %}
+          {{ empty_row(7, "No evidence yet.") }}
+        {% endfor %}
+      {% endcall %}
+      {% if can_submit %}
+        <div class="panel-actions"><a class="btn btn-primary" href="{{ url_for('evidence.submit', case_id=case.id) }}">Submit evidence</a></div>
+      {% endif %}
+    {% endcall %}
+
     {% call panel("Custody timeline", "From the hash-chained audit log") %}
       {% call table(["#", "Time (UTC)", "Who", "Event", "Details"]) %}
         {% for e in timeline %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel, table, empty_row %}
+{% block heading %}Evidence intake{% endblock %}
+
+{% block content %}
+{% call panel("Cases awaiting evidence", cases | length ~ " cases") %}
+  {% call table(["Case no.", "Title", "Items so far", "Requested by", ""]) %}
+    {% for c in cases %}
+      <tr>
+        <td class="mono nowrap"><a href="{{ url_for('cases.detail', case_id=c.id) }}">{{ c.case_number }}</a></td>
+        <td>{{ c.title }}</td>
+        <td class="mono">{{ c.evidence | length }}</td>
+        <td>{{ c.requested_by.name }}</td>
+        <td><a class="btn btn-small btn-primary" href="{{ url_for('evidence.submit', case_id=c.id) }}">Submit evidence</a></td>
+      </tr>
+    {% else %}
+      {{ empty_row(5, "No cases are waiting for evidence from you.") }}
+    {% endfor %}
+  {% endcall %}
+{% endcall %}
+
+{% call panel("Recent submissions", "Accepted items") %}
+  {% call table(["Item", "Description", "Size", "SHA-256", "Signature", "Submitted (UTC)"]) %}
+    {% for e in recent %}
+      <tr>
+        <td class="mono nowrap"><a href="{{ url_for('cases.detail', case_id=e.case_id) }}">{{ e.label }}</a></td>
+        <td>{{ e.description }}</td>
+        <td class="mono nowrap">{{ e.size_bytes | filesizeformat }}</td>
+        <td class="mono hash" title="{{ e.sha256 }}">{{ e.sha256[:16] }}…</td>
+        <td>{{ e.file_signature }}</td>
+        <td class="mono nowrap">{{ e.submitted_at.strftime('%Y-%m-%d %H:%M') }}</td>
+      </tr>
+    {% else %}
+      {{ empty_row(6, "No evidence submitted yet.") }}
+    {% endfor %}
+  {% endcall %}
+{% endcall %}
+{% endblock %}

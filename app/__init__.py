@@ -1,5 +1,6 @@
 """EviTra application factory."""
 import logging
+import os
 
 from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -16,6 +17,8 @@ def create_app(env: str | None = None) -> Flask:
     app.config.from_object(cfg)
     app.config["EVITRA_ENV"] = next(k for k, v in CONFIGS.items() if v is cfg)
     validate(app)
+    if not app.config.get("EVIDENCE_DIR"):
+        app.config["EVIDENCE_DIR"] = os.path.join(app.instance_path, "evidence")
 
     # Free hosts run the app behind a proxy; trust exactly one hop so
     # request.is_secure and client IPs (for rate limits and audit) are correct.
@@ -38,8 +41,9 @@ def create_app(env: str | None = None) -> Flask:
     from .admin import bp as admin_bp
     from .audit.routes import bp as audit_bp
     from .cases.routes import bp as cases_bp
+    from .evidence.routes import bp as evidence_bp
     from .main import bp as main_bp
-    for blueprint in (main_bp, admin_bp, cases_bp, audit_bp):
+    for blueprint in (main_bp, admin_bp, cases_bp, audit_bp, evidence_bp):
         app.register_blueprint(blueprint)
 
     from .audit import details_items
@@ -49,5 +53,6 @@ def create_app(env: str | None = None) -> Flask:
     from .audit import models as _audit_models  # noqa: F401
     from .auth import models as _auth_models  # noqa: F401
     from .cases import models as _case_models  # noqa: F401
+    from .evidence import models as _evidence_models  # noqa: F401
 
     return app

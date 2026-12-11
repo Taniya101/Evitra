@@ -4,8 +4,8 @@ Every allowed move is listed in TRANSITIONS. Anything not listed is
 impossible, whoever asks. Each transition says who may perform it and what
 must be true first; the server checks both on every request.
 
-Evidence-based conditions (e.g. "intake verified needs a verified evidence
-item") are added in step 4 when evidence exists.
+Report-based conditions (a draft report before review, crypto-shredding
+before disposal) are added in step 6.
 """
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -46,6 +46,12 @@ _examiner = _is_assigned("examiner", "evidence:analyse")
 _reviewer = _is_assigned("reviewer", "reports:review")
 
 
+def _has_verified_evidence(case) -> str | None:
+    if not any(e.status == "hash_verified" for e in case.evidence):
+        return "Add at least one evidence item that passed the hash checks first."
+    return None
+
+
 def _needs_both_assigned(case) -> str | None:
     ex, rv = case.assignee("examiner"), case.assignee("reviewer")
     if ex is None or rv is None:
@@ -68,7 +74,8 @@ class Transition:
 
 
 TRANSITIONS = (
-    Transition("verify_intake", "Mark intake verified", "submitted", "intake_verified", _is_custodian),
+    Transition("verify_intake", "Mark intake verified", "submitted", "intake_verified", _is_custodian,
+               _has_verified_evidence),
     Transition("assign", "Confirm assignment", "intake_verified", "assigned", _is_custodian,
                _needs_both_assigned),
     Transition("start_examination", "Start examination", "assigned", "under_examination", _examiner),

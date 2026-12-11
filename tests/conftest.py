@@ -23,8 +23,9 @@ _pw._DUMMY_HASH = _pw._hasher.hash("timing-equaliser-not-a-real-password")
 
 
 @pytest.fixture
-def app():
+def app(tmp_path):
     app = create_app("testing")
+    app.config["EVIDENCE_DIR"] = str(tmp_path / "evidence")
     with app.app_context():
         db.create_all()
         yield app
@@ -83,3 +84,22 @@ def as_user(app):
         assert r.status_code == 302 and "/auth/" not in r.headers["Location"], "sign-in failed"
         return c
     return _as
+
+
+EVIDENCE_BYTES = b"\x89PNG\r\n\x1a\n" + b"screenshot of UPI payment page " * 200
+
+
+def upload_evidence(client, case_id, content=EVIDENCE_BYTES, algorithm="sha256", acquisition=None,
+                    browser_hash=None, filename="payment.png"):
+    import hashlib
+    import io
+    data = {
+        "description": "Screenshot extracted from victim's phone",
+        "imaging_tool": "FTK Imager 4.7.1",
+        "acquisition_algorithm": algorithm,
+        "acquisition_hash": acquisition or hashlib.new(algorithm, content).hexdigest(),
+        "acquired_at": "2026-12-01 10:00:00",
+        "client_sha256": browser_hash or hashlib.sha256(content).hexdigest(),
+        "file": (io.BytesIO(content), filename),
+    }
+    return client.post(f"/intake/{case_id}", data=data, content_type="multipart/form-data")

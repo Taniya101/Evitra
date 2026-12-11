@@ -7,6 +7,7 @@ from app.audit import verify_chain
 from app.audit.models import AuditEvent
 from app.cases.models import Case
 from app.extensions import db
+from conftest import upload_evidence
 
 NEW_CASE = {"title": "Phishing complaint – bank", "category": "financial_fraud", "priority": "routine",
             "external_ref": "FIR 123/2026", "description": "Examine the complainant's phone."}
@@ -127,6 +128,8 @@ def _run_to(c, users, case, target):
         ("examiner", "start_examination", {}), ("examiner", "submit_for_review", {}),
         ("reviewer", "approve_report", {}), ("custodian", "dispose", {}), ("custodian", "close", {}),
     ]
+    if not case.evidence:
+        assert upload_evidence(c["officer"], case.id).status_code == 302
     _assign(c["custodian"], case, users["examiner"], users["reviewer"])
     for who, step, data in order:
         if _status(case) == target:
@@ -153,9 +156,20 @@ def test_steps_cannot_be_skipped(team):
     assert AuditEvent.query.filter_by(action="case.transition_denied").count() == 1
 
 
+def test_intake_needs_verified_evidence(team):
+    users, c = team
+    case = _create_case(c["officer"])
+    _step(c["custodian"], case, "verify_intake")
+    assert _status(case) == "submitted"
+    upload_evidence(c["officer"], case.id)
+    _step(c["custodian"], case, "verify_intake")
+    assert _status(case) == "intake_verified"
+
+
 def test_assignment_needed_before_confirming(team):
     users, c = team
     case = _create_case(c["officer"])
+    upload_evidence(c["officer"], case.id)
     _step(c["custodian"], case, "verify_intake")
     _step(c["custodian"], case, "assign")
     assert _status(case) == "intake_verified"

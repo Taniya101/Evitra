@@ -9,7 +9,7 @@ from app.auth.models import Invite, User, UserSession
 from app.extensions import db
 from conftest import PASSWORD, totp_secret
 
-PROTECTED = ["/", "/cases/", "/intake", "/examine", "/review", "/audit/", "/admin/", "/auth/account"]
+PROTECTED = ["/", "/cases/", "/intake/", "/examine", "/review", "/audit/", "/admin/", "/auth/account"]
 
 
 # ---------- deny by default ----------
@@ -197,12 +197,12 @@ def test_open_redirect_blocked(client, make_user, login):
     ("admin", "/review", 403),
     ("auditor", "/audit/", 200),
     ("auditor", "/examine", 403),
-    ("officer", "/intake", 200),
+    ("officer", "/intake/", 200),
     ("officer", "/review", 403),
-    ("custodian", "/intake", 200),
+    ("custodian", "/intake/", 200),
     ("custodian", "/examine", 403),
     ("reviewer", "/review", 200),
-    ("reviewer", "/intake", 403),
+    ("reviewer", "/intake/", 403),
 ])
 def test_role_permissions(client, make_user, login, role, path, expected):
     login(make_user(role))

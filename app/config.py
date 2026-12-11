@@ -17,8 +17,10 @@ class Config:
     SQLALCHEMY_DATABASE_URI = os.environ.get("DATABASE_URL", "sqlite:///evitra-dev.db")
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
-    # --- Uploads ---
+    # --- Evidence storage ---
     MAX_CONTENT_LENGTH = int(os.environ.get("MAX_UPLOAD_MB", "200")) * 1024 * 1024
+    # Encrypted working copies live here — never inside the web root. Default: instance/evidence
+    EVIDENCE_DIR = os.environ.get("EVIDENCE_DIR")
 
     # --- Session cookie (design doc §10.5) ---
     SESSION_COOKIE_HTTPONLY = True          # JavaScript cannot read the cookie

@@ -54,12 +54,6 @@ def dashboard():
                  open_total=sum(v for k, v in counts.items() if k != "closed"))
 
 
-@bp.get("/intake")
-@require_permission("evidence:submit", "evidence:intake")
-def intake():
-    return _page("intake", "main/intake.html")
-
-
 @bp.get("/examine")
 @require_permission("evidence:analyse")
 def examine():

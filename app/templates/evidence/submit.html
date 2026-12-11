@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel %}
+{% from "auth/_field.html" import field %}
+{% block title %}Submit evidence · {{ case.case_number }}{% endblock %}
+{% block heading %}Submit evidence · <span class="mono">{{ case.case_number }}</span>{% endblock %}
+
+{% block content %}
+<div class="cols-3-1">
+  {% call panel("Working copy", "Max " ~ (config.MAX_CONTENT_LENGTH // 1024 // 1024) ~ " MB") %}
+  <form method="post" enctype="multipart/form-data" class="form" id="evidence-form" novalidate>
+    {{ form.csrf_token }}
+    {{ form.client_sha256 }}
+    {{ field(form.description, autofocus=True) }}
+    {{ field(form.imaging_tool) }}
+    <div class="form-row">
+      <label>{{ form.acquisition_algorithm.label.text }} {{ form.acquisition_algorithm(class_='input') }}</label>
+      <label class="grow">{{ form.acquisition_hash.label.text }}
+        {{ form.acquisition_hash(class_='input mono', autocomplete='off', spellcheck='false') }}
+        {% for e in form.acquisition_hash.errors %}<span class="field-error">{{ e }}</span>{% endfor %}
+      </label>
+    </div>
+    {{ field(form.acquired_at) }}
+    <label>{{ form.file.label.text }} {{ form.file(class_='input') }}
+      {% for e in form.file.errors + form.client_sha256.errors %}<span class="field-error">{{ e }}</span>{% endfor %}
+    </label>
+    <dl class="kv hash-preview">
+      <dt>SHA-256 (your browser)</dt><dd class="mono hash-full" id="browser-hash">—</dd>
+      <dt>Check</dt><dd><span class="badge" id="hash-state">Waiting for file</span></dd>
+    </dl>
+    <div><button class="btn btn-primary" type="submit">Upload and verify</button></div>
+  </form>
+  <script src="{{ url_for('static', filename='js/intake.js') }}" defer></script>
+  {% endcall %}
+
+  {% call panel("How intake is verified") %}
+  <ol class="checklist">
+    <li>Your browser computes the SHA-256 locally before upload.</li>
+    <li>The server computes MD5, SHA-1 and SHA-256 while the file streams in.</li>
+    <li>Browser ≠ server → rejected: damaged or altered in transit.</li>
+    <li>Server ≠ acquisition hash → rejected: not the acquired evidence.</li>
+    <li>Accepted files are encrypted with their own AES-256-GCM key as they are written.</li>
+    <li>Every accepted <em>and</em> rejected submission is recorded in the audit log.</li>
+  </ol>
+  <p class="muted small">Submit a <strong>working copy</strong>. The master image stays with the evidence
+  custodian so the examination can always be reproduced.</p>
+  {% endcall %}
+</div>
+{% endblock %}

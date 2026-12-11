@@ -93,7 +93,9 @@ def detail(case_id: int):
     audit.record("case.viewed", f"case:{case.id}")        # chain of custody: views are logged too
     timeline = (AuditEvent.query.filter(AuditEvent.target == f"case:{case.id}")
                 .order_by(AuditEvent.id.desc()).limit(100).all())
+    from ..evidence.routes import can_download, can_submit
     return _render("cases/detail.html", case=case, timeline=timeline,
+                   can_submit=can_submit(g.user, case), can_download=lambda ev: can_download(g.user, ev),
                    actions=workflow.available(g.user, case), transition_form=TransitionForm(),
                    assign_form=_assign_form(case), state_index=workflow.state_index(case.status))
 
