@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block heading %}Overview{% endblock %}
+
+{% block content %}
+<section class="hero card">
+  <p class="eyebrow">Digital evidence examination</p>
+  <h2>Integrity you can prove, not just claim.</h2>
+  <p class="muted">
+    EviTra examines working copies of digital evidence with local, deterministic tools,
+    records every action in a tamper-evident audit log, and anchors integrity proofs on a
+    public blockchain so anyone can verify them independently.
+  </p>
+</section>
+
+<section class="grid">
+  <article class="card">
+    <h3>Verified intake</h3>
+    <p class="muted">Files are hashed in your browser and again on the server, then checked against the acquisition hash.</p>
+  </article>
+  <article class="card">
+    <h3>Encrypted, short-lived copies</h3>
+    <p class="muted">Each working copy has its own key. Disposal destroys the key, so leftovers are unreadable.</p>
+  </article>
+  <article class="card">
+    <h3>Chain of custody</h3>
+    <p class="muted">Every view, analysis and approval is logged in a hash chain that cannot be edited silently.</p>
+  </article>
+  <article class="card">
+    <h3>Public verification</h3>
+    <p class="muted">Receipts can be checked against the blockchain without trusting EviTra's server.</p>
+  </article>
+</section>
+{% endblock %}

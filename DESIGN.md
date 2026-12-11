@@ -1,0 +1,307 @@
+# EviTra — Design Document
+
+**EviTra** is a web platform for examining digital evidence with a verifiable chain of custody.
+Files are analysed with local, deterministic forensic tools; every action is recorded in a
+tamper-evident audit log; and integrity proofs are anchored on a public blockchain so anyone
+can later verify that evidence and reports were not altered.
+
+> Status: design approved, build starting. This document is the source of truth — code is
+> reviewed against it page by page.
+
+---
+
+## 1. Core principles
+
+1. **Integrity is provable, not claimed.** Every integrity claim the app makes can be checked by
+   a third party without trusting EviTra's server.
+2. **Reproducibility.** An independent examiner must be able to repeat any examination and get
+   the same result (ACPO Principle 3, ISO/IEC 27037).
+3. **Data minimisation.** EviTra holds only short-lived, encrypted *working copies*. Master
+   evidence stays with the lab's evidence custodian.
+4. **Least privilege & separation of duties.** No single person controls evidence, findings,
+   approvals and logs.
+5. **No AI.** All analysis is local and deterministic — same input, same output, every time. No
+   evidence or derived data is ever sent to third-party services.
+6. **Nothing hardcoded.** All configuration and secrets come from environment variables. The repo
+   is public.
+7. **$0 to run.** Free, open-source tools; blockchain on a public testnet.
+
+### Non-goals
+- EviTra is **not** an evidence vault for master copies.
+- EviTra does **not** replace the expert. It prepares data for the expert to verify and sign.
+- The blockchain **detects** tampering; it does not prevent it. Prevention is access control.
+
+---
+
+## 2. Legal and standards context
+
+| Reference | What it requires | How EviTra supports it |
+|---|---|---|
+| **ACPO Principles 1–4** | Don't alter original data; audit trail sufficient for a third party to reproduce results | Working copies only; full audit log; tool + version recorded per finding |
+| **ISO/IEC 27037** | Identification, collection, acquisition, preservation of digital evidence | Acquisition hash verified at intake; custody events logged |
+| **ISO/IEC 17025** | Validated tools, documented methods | Tool name, version and parameters stored with every result |
+| **Bharatiya Sakshya Adhiniyam 2023, s.63(4) & Schedule** | Certificate for electronic records: Part A (party) and Part B (expert), including the record's hash value (MD5 / SHA-1 / SHA-256) | EviTra pre-fills certificate data (hashes in all three algorithms, acquisition details, custody history) for the expert to verify and sign |
+
+---
+
+## 3. Roles and permissions
+
+Accounts are **invite-only**. A lab admin creates users; there is no public sign-up.
+
+| Role | Can | Cannot |
+|---|---|---|
+| **Lab admin** | Invite / disable users, assign roles | Access any evidence or findings |
+| **Case officer** (requester) | Submit a request and evidence, receive the approved report | Analyse, view work in progress |
+| **Evidence custodian** | Record intake, verify acquisition hash, assign cases, approve disposal | Analyse evidence |
+| **Examiner** | Analyse assigned working copies, write notes, draft report | Approve own report, dispose evidence alone |
+| **Technical reviewer** | Reproduce findings, approve / reject report | Review a case they examined |
+| **Auditor / QA** | Read everything, verify audit chain and anchors | Change anything |
+
+### Two checks on every request
+1. **Role permission** — e.g. `evidence:analyse`, enforced by a `@require_permission(...)` decorator.
+2. **Case assignment** — the user must be assigned to *this* case. Prevents IDOR (changing an ID
+   in the URL to reach another case).
+
+Both are enforced **server-side**. Hiding a button is not access control.
+
+### Four-eyes rule
+- Report approval: reviewer ≠ examiner.
+- Working-copy disposal: approved by custodian.
+
+---
+
+## 4. Case workflow (state machine)
+
+```
+Submitted → Intake verified → Assigned → Under examination → Peer review
+         → Report approved → Working copy disposed → Closed
+                      ↑______ rejected by reviewer ______|
+```
+
+Every transition is an audit event. Invalid transitions are rejected by the server.
+
+---
+
+## 5. Evidence lifecycle
+
+1. **Submit.** The case officer uploads the working copy and enters the **acquisition hash** from
+   the imaging log (e.g. FTK Imager). The browser computes SHA-256 locally (Web Crypto API) before
+   upload.
+2. **Intake verification.** The server re-hashes the file (MD5, SHA-1, SHA-256).
+   Browser hash ≠ server hash → rejected (corrupted / tampered in transit).
+   Server hash ≠ acquisition hash → rejected (not the acquired evidence).
+3. **Encrypt at rest.** Each file is encrypted with its own random key (AES-256-GCM). That key is
+   wrapped by a master key held only in the environment. Files are stored under random names,
+   outside the web root, without execute permission.
+4. **Examine.** Before each analysis run the file is re-hashed to prove the tools ran on the
+   verified evidence.
+5. **Report.** The report is hashed; the reviewer approves it.
+6. **Dispose (crypto-shred).** On custodian approval the file's key is destroyed and the ciphertext
+   deleted. Without the key any leftover copy (backups, SSD remnants) is unreadable.
+   Working copies also **auto-expire** after a configurable period.
+
+The master copy remains with the custodian under the lab's retention policy, so the examination
+can always be reproduced.
+
+---
+
+## 6. Blockchain anchoring
+
+### What the chain is for
+A public, timestamped notary. It proves *"this exact data existed at this time and has not been
+changed since."* It does **not** store evidence and does **not** prove evidence was genuine before
+intake.
+
+### What goes on-chain
+Only **Merkle roots** — one 32-byte value per batch. Nothing identifying: no names, case numbers,
+user IDs or raw file hashes.
+
+### Leaves in each batch
+- `SHA-256(salt ‖ evidence_sha256)` — salted so that someone who already owns a file cannot look it
+  up on-chain to learn it was investigated. The salt is only in the receipt.
+- `SHA-256(salt ‖ report_sha256)` for approved reports.
+- The current **head hash of the audit log**.
+
+### Batching (keeps cost at $0 and scales)
+Leaves collected over a period (e.g. hourly) → Merkle tree → one transaction anchors the root.
+Each item gets a **Merkle proof** in its receipt, so it can be verified independently.
+
+### Contract (Solidity, Sepolia testnet)
+```solidity
+contract EviTraAnchor {
+    address public owner;
+    address public anchorer;                 // EviTra's hot wallet
+    mapping(uint256 => bytes32) public roots;
+    uint256 public batchCount;
+
+    event Anchored(uint256 indexed batchId, bytes32 root, uint256 timestamp);
+
+    function anchor(bytes32 root) external onlyAnchorer returns (uint256 batchId);
+    function rotateAnchorer(address next) external onlyOwner;
+}
+```
+Past roots can never be changed or deleted. A stolen anchorer key can only add junk batches; the
+owner rotates it.
+
+### Honest status
+Items show **"Pending anchor"** until the transaction is confirmed. The app never claims
+"secured on blockchain" before that.
+
+---
+
+## 7. Audit log
+
+- Every event: who, role, action, target (by hash/ID), UTC timestamp, IP, and the
+  **previous entry's hash**. Each entry's hash covers all of these → a hash chain.
+- Views and downloads are logged, not only changes.
+- The audit log is **append-only at the database level**: the app's Postgres role has `INSERT` and
+  `SELECT` only — no `UPDATE`, `DELETE` or `TRUNCATE`.
+- The chain's head hash is anchored with every batch. Editing or deleting any entry breaks the chain
+  and no longer matches the anchor.
+- Identities stay in the private database; only hashes reach the chain.
+
+---
+
+## 8. Analysis tools
+
+All local, deterministic, and run in an isolated worker (see §10.3).
+
+- Hashing (MD5, SHA-1, SHA-256)
+- File signature / magic-byte check (extension mismatch detection)
+- Metadata / EXIF extraction
+- Strings, URL and email extraction
+- Error Level Analysis (images)
+- OCR (Tesseract, local)
+- ClamAV and YARA scanning — **report-only**, never delete or quarantine (malware may be the evidence)
+
+Every result stores: tool name, tool version, parameters, input hash, output hash, UTC timestamp.
+
+Examiner notes are **contemporaneous and append-only**: timestamped, can be added to, never edited.
+
+---
+
+## 9. Receipts, verification, Section 63 data
+
+- **Integrity receipt** (PDF + JSON): evidence ID, hashes, salt, Merkle proof, batch ID, transaction
+  hash, block time, report hash, examiner, reviewer. Signed with the server's **Ed25519** key.
+- **Public Verify page** (no login): the user drops in the file and receipt; the browser hashes the
+  file locally, rebuilds the leaf, walks the Merkle proof and compares the root with the contract.
+  The file never leaves the user's machine.
+- **Section 63 certificate data**: hashes and details pre-filled for the expert to check and sign.
+
+---
+
+## 10. Security architecture
+
+### 10.1 Threat model
+
+| Threat | Actor | Mitigation |
+|---|---|---|
+| Stolen password / phishing | Outsider | Mandatory TOTP 2FA, rate limiting, lockout, new-device alerts, short sessions |
+| Rogue examiner | Insider | Case assignment, four-eyes, all access logged, anchored findings |
+| DB tampering | Insider / outsider | Hash-chained log + anchor; append-only DB role |
+| Server breach | Outsider | No masters on server; per-file encryption; short retention |
+| Malicious evidence file | Suspect | Sandboxed worker (§10.3) |
+| XSS via evidence content | Suspect | Autoescaping everywhere, strict CSP |
+| IDOR | Any user | Case-assignment check on every request |
+| SQL injection | Outsider / suspect | ORM parameters, allowlists, least-privilege DB role (§10.4) |
+| CSRF / token attacks | Outsider | §10.5 |
+| Stolen wallet key | Outsider | Cannot alter past anchors; key rotation |
+| Forged receipt | Anyone | Ed25519 signature + on-chain check |
+| Ransomware / server loss | Outsider | Masters offline; backups; anchors survive on-chain |
+| Upload flooding | Outsider | Size limits, rate limits, job queue |
+
+### 10.2 Authentication
+- Passwords hashed with **Argon2id**; minimum length, checked against common-password lists.
+- **TOTP 2FA mandatory** for every role that touches evidence; codes cannot be reused in the same window.
+- Invite and password-reset tokens: 32+ random bytes, **stored hashed**, single-use, expire in
+  30–60 minutes.
+
+### 10.3 Malicious files
+- Evidence is never executed, never served inline: `Content-Type: application/octet-stream`,
+  `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`.
+- Analysis runs in a **separate worker** with no network access, read-only filesystem, non-root user,
+  and CPU / memory / time limits. Parsers (EXIF, image libraries) are the main attack surface —
+  e.g. ExifTool CVE-2021-22204, ImageTragick CVE-2016-3714.
+- Archives: limits on extracted size, nesting depth and file count (zip bombs).
+- Malware samples can be downloaded as password-protected archives to protect examiner machines.
+
+### 10.4 SQL injection
+- SQLAlchemy ORM / bound parameters only. No f-strings in SQL.
+- User-controlled sort / filter fields mapped through allowlists.
+- **All extracted evidence data is untrusted forever** (second-order injection: filenames, EXIF,
+  email headers come from the suspect).
+- App DB role cannot drop tables or modify the audit log.
+- Errors shown to users are generic; details go to the server log only.
+
+### 10.5 Sessions and tokens
+- **Server-side sessions** (stored in the database), so disabling a user ends their sessions immediately.
+  No JWT.
+- Cookies: `HttpOnly`, `Secure`, `SameSite=Lax`; session ID regenerated at login; idle and absolute timeouts.
+- CSRF tokens on every state-changing form (Flask-WTF).
+- Token comparisons with `hmac.compare_digest()`.
+- `Referrer-Policy: no-referrer` so tokens in URLs don't leak.
+
+### 10.6 Web hardening
+- HTTPS only with HSTS.
+- Strict Content-Security-Policy (no inline scripts), `X-Frame-Options: DENY`.
+- Rate limiting on login, upload and verify endpoints.
+
+### 10.7 Secrets
+- All secrets (`SECRET_KEY`, DB URL, master encryption key, wallet key, Ed25519 key) in environment
+  variables; `.env` is git-ignored; `.env.example` documents them with no real values.
+- The wallet holds testnet funds only.
+
+---
+
+## 11. Showing it's secure (for anyone reviewing the repo)
+
+- `SECURITY.md` — threat model summary and how to report a vulnerability.
+- CI on every push (GitHub Actions, free for public repos):
+  - **Bandit** (Python security lint), **pip-audit** (vulnerable dependencies),
+    **gitleaks** (committed secrets), **CodeQL** (code scanning), **Dependabot** updates.
+  - Automated tests for access control: every role × every route, including IDOR attempts.
+  - Contract tests for `EviTraAnchor`.
+- Security headers verified against a public header scanner.
+- README badges for build, tests and scans.
+
+---
+
+## 12. Tech stack
+
+| Layer | Choice |
+|---|---|
+| Backend | Python, Flask, SQLAlchemy, Flask-WTF, Flask-Limiter |
+| Database | PostgreSQL (SQLite allowed for local dev only) |
+| Crypto | `cryptography` (AES-GCM, Ed25519), `argon2-cffi`, `pyotp` |
+| Analysis | ExifTool, Pillow, Tesseract, ClamAV, YARA — in an isolated worker |
+| Blockchain | Solidity, Foundry or Hardhat, `web3.py`, Sepolia testnet |
+| Frontend | Server-rendered Jinja templates, minimal JS (Web Crypto for hashing) |
+| Dev / deploy | Docker Compose locally; free-tier hosting |
+
+### Data model (initial)
+`users`, `sessions`, `invites`, `cases`, `case_assignments`, `evidence`, `evidence_keys`,
+`analysis_results`, `examiner_notes`, `reports`, `audit_events`, `anchor_batches`, `anchor_leaves`.
+
+---
+
+## 13. Build plan
+
+1. **Foundation** — repo layout, config from env, base layout and styling, CI with security scans.
+2. **Authentication** — invites, Argon2id, TOTP, server-side sessions, roles and permissions.
+3. **Cases and workflow** — state machine, assignments, audit log.
+4. **Evidence intake** — browser + server hashing, acquisition-hash check, encryption at rest.
+5. **Analysis** — isolated worker and tools, notes.
+6. **Reports and review** — drafting, peer review, Section 63 data, disposal (crypto-shred).
+7. **Blockchain** — contract, Merkle batching, anchoring job.
+8. **Receipts and public Verify page.**
+9. **Hardening and polish** — headers, rate limits, SECURITY.md, docs.
+
+---
+
+## 14. Known limitations
+
+- The chain proves data was unchanged since anchoring, not that it was genuine before intake.
+- Running on a testnet: anchors are public and permanent, but not on a production network.
+- Security depends on correct deployment (HTTPS, secrets management). Configuration is documented
+  in `.env.example` and the README.
