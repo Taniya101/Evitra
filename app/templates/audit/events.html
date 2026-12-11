@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel, table, empty_row %}
+{% block heading %}Audit log{% endblock %}
+
+{% block actions %}
+  <form method="get" class="filter-form">
+    <input class="input input-search" type="search" name="action" value="{{ action }}" placeholder="Action, e.g. case.">
+    <input class="input input-search" type="search" name="target" value="{{ target }}" placeholder="Target, e.g. case:3">
+    <button class="btn" type="submit">Filter</button>
+  </form>
+  <a class="btn" href="{{ url_for('audit.verify') }}">Verify chain</a>
+  <a class="btn" href="{{ url_for('audit.export_csv', action=action or None, target=target or None) }}">Export CSV</a>
+{% endblock %}
+
+{% block content %}
+<div class="notice">Append-only. No role — including admin — can edit or delete entries; the database itself
+rejects it. Each entry stores the hash of the previous one, so any change breaks the chain.</div>
+
+{% call panel("Events", pagination.total ~ " total") %}
+  {% call table(["#", "Time (UTC)", "Actor", "Role", "Action", "Target", "IP", "Details", "Entry hash"]) %}
+    {% for e in pagination.items %}
+      <tr>
+        <td class="mono">{{ e.id }}</td>
+        <td class="mono nowrap">{{ e.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+        <td>{{ e.actor_label }}</td>
+        <td>{{ e.actor_role or '—' }}</td>
+        <td class="mono">{{ e.action }}</td>
+        <td class="mono">
+          {% if e.target %}<a href="{{ url_for('audit.events', target=e.target) }}">{{ e.target }}</a>{% endif %}
+        </td>
+        <td class="mono">{{ e.ip or '—' }}</td>
+        <td class="details">{% for k, v in e.details | details_items %}<span class="detail-pair"><span class="muted">{{ k }}:</span> {{ v }}</span>{% endfor %}</td>
+        <td class="mono hash" title="{{ e.entry_hash }}">{{ e.entry_hash[:16] }}…</td>
+      </tr>
+    {% else %}
+      {{ empty_row(9, "No events match.") }}
+    {% endfor %}
+  {% endcall %}
+  {% if pagination.pages > 1 %}
+  <nav class="pager">
+    {% if pagination.has_prev %}<a class="btn btn-small" href="{{ url_for('audit.events', page=pagination.prev_num, action=action or None, target=target or None) }}">← Newer</a>{% endif %}
+    <span class="muted small">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+    {% if pagination.has_next %}<a class="btn btn-small" href="{{ url_for('audit.events', page=pagination.next_num, action=action or None, target=target or None) }}">Older →</a>{% endif %}
+  </nav>
+  {% endif %}
+{% endcall %}
+{% endblock %}

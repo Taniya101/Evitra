@@ -36,10 +36,18 @@ def create_app(env: str | None = None) -> Flask:
     init_errors(app)
 
     from .admin import bp as admin_bp
+    from .audit.routes import bp as audit_bp
+    from .cases.routes import bp as cases_bp
     from .main import bp as main_bp
-    app.register_blueprint(main_bp)
-    app.register_blueprint(admin_bp)
+    for blueprint in (main_bp, admin_bp, cases_bp, audit_bp):
+        app.register_blueprint(blueprint)
 
-    from .auth import models  # noqa: F401  (register tables with SQLAlchemy / migrations)
+    from .audit import details_items
+    app.add_template_filter(details_items, "details_items")
+
+    # Register every table with SQLAlchemy / migrations.
+    from .audit import models as _audit_models  # noqa: F401
+    from .auth import models as _auth_models  # noqa: F401
+    from .cases import models as _case_models  # noqa: F401
 
     return app

@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   test:
-    name: Tests
+    name: Tests (SQLite)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +22,60 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: pytest -q
+
+  test-postgres:
+    name: Tests (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: evitra
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: evitra_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U evitra" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://evitra:postgres@localhost:5432/evitra_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  migrations:
+    name: Migrations apply cleanly (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: evitra
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: evitra
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U evitra" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      EVITRA_ENV: development
+      DATABASE_URL: postgresql+psycopg://evitra:postgres@localhost:5432/evitra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Upgrade, downgrade, upgrade
+        run: |
+          export DATA_ENCRYPTION_KEY=$(python -c "import secrets; print(secrets.token_hex(32))")
+          flask --app wsgi db upgrade
+          flask --app wsgi db downgrade base
+          flask --app wsgi db upgrade
 
   bandit:
     name: Bandit (Python security lint)

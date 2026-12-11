@@ -44,13 +44,17 @@
   <div class="contextbar">
     {% if current_user %}
     <span class="ctx-label">Case</span>
-    <span class="ctx-value muted">None open</span>
+    {% if case is defined and case %}
+      <a class="ctx-value mono" href="{{ url_for('cases.detail', case_id=case.id) }}">{{ case.case_number }}</a>
+      <span class="ctx-sep"></span>
+      <span class="ctx-label">Status</span>
+      <span class="status status-{{ case.status }}">{{ states[case.status] }}</span>
+    {% else %}
+      <span class="ctx-value muted">None open</span>
+    {% endif %}
     <span class="ctx-sep"></span>
     <span class="ctx-label">Evidence</span>
     <span class="ctx-value muted">—</span>
-    <span class="ctx-sep"></span>
-    <span class="ctx-label">Integrity</span>
-    <span class="badge badge-neutral">No items</span>
     {% else %}
     <span class="ctx-value muted">Public verification — no account needed</span>
     {% endif %}
@@ -64,7 +68,12 @@
           <p class="side-group">{{ group }}</p>
           <ul class="side-list">
             {% for item in items %}
-              <li class="side-item {% if loop.first %}active{% endif %}">{{ item.label }}</li>
+              {% if item.endpoint %}
+                <li><a class="side-item {% if item.is_active(request.endpoint, request.args) %}active{% endif %}"
+                       href="{{ url_for(item.endpoint, **dict(item.args)) }}">{{ item.label }}</a></li>
+              {% else %}
+                <li class="side-item disabled" title="Coming in a later step">{{ item.label }}</li>
+              {% endif %}
             {% endfor %}
           </ul>
         {% endfor %}

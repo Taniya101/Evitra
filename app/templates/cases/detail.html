@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel, table, empty_row %}
+{% from "cases/_status.html" import status as status_badge with context %}
+{% block title %}{{ case.case_number }}{% endblock %}
+{% block heading %}<span class="mono">{{ case.case_number }}</span> · {{ case.title }}{% endblock %}
+
+{% block content %}
+{% call panel("Workflow", "Every step is recorded in the audit log") %}
+<ol class="workflow">
+  {% for key, label in states.items() %}
+    <li class="wf-step {% if loop.index0 < state_index %}done{% elif loop.index0 == state_index %}current{% endif %}">
+      <span class="wf-num">{{ loop.index }}</span>{{ label }}
+    </li>
+  {% endfor %}
+</ol>
+{% endcall %}
+
+<div class="cols-3-1">
+  <div class="stack">
+    {% call panel("Case details") %}
+    <dl class="kv">
+      <dt>Status</dt><dd>{{ status_badge(case.status) }}</dd>
+      <dt>Category</dt><dd>{{ case.category_label }}</dd>
+      <dt>Priority</dt><dd class="{{ 'prio-urgent' if case.priority == 'urgent' }}">{{ case.priority_label }}</dd>
+      <dt>External reference</dt><dd>{{ case.external_ref or '—' }}</dd>
+      <dt>Requested by</dt><dd>{{ case.requested_by.name }}</dd>
+      <dt>Created (UTC)</dt><dd class="mono">{{ case.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</dd>
+      <dt>Request details</dt><dd class="prewrap">{{ case.description or '—' }}</dd>
+    </dl>
+    {% endcall %}
+
+    {% call panel("Custody timeline", "From the hash-chained audit log") %}
+      {% call table(["#", "Time (UTC)", "Who", "Event", "Details"]) %}
+        {% for e in timeline %}
+          <tr>
+            <td class="mono">{{ e.id }}</td>
+            <td class="mono nowrap">{{ e.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+            <td>{{ e.actor_label }}</td>
+            <td class="mono">{{ e.action }}</td>
+            <td class="details">{% for k, v in e.details | details_items %}<span class="detail-pair"><span class="muted">{{ k }}:</span> {{ v }}</span>{% endfor %}</td>
+          </tr>
+        {% else %}
+          {{ empty_row(5, "No events yet.") }}
+        {% endfor %}
+      {% endcall %}
+    {% endcall %}
+  </div>
+
+  <div class="stack">
+    {% call panel("Your actions") %}
+      {% for t in actions %}
+        <form method="post" action="{{ url_for('cases.transition', case_id=case.id, name=t.name) }}" class="action-form">
+          {{ transition_form.csrf_token }}
+          {% if t.needs_reason %}
+            <label class="muted small">Reason (recorded in the audit log)
+              {{ transition_form.reason(class_='input', rows=3, required=True) }}</label>
+          {% endif %}
+          <button class="btn {{ 'btn-danger' if t.style == 'danger' else 'btn-primary' }}" type="submit">{{ t.label }}</button>
+        </form>
+      {% else %}
+        <p class="muted">No workflow steps are available to you on this case right now.</p>
+      {% endfor %}
+    {% endcall %}
+
+    {% call panel("Assignments", "Four-eyes rule") %}
+    <dl class="kv">
+      <dt>Examiner</dt><dd>{{ case.assignee('examiner').name if case.assignee('examiner') else '—' }}</dd>
+      <dt>Reviewer</dt><dd>{{ case.assignee('reviewer').name if case.assignee('reviewer') else '—' }}</dd>
+    </dl>
+    {% if assign_form %}
+      <form method="post" action="{{ url_for('cases.assign', case_id=case.id) }}" class="form panel-actions">
+        {{ assign_form.csrf_token }}
+        <label>{{ assign_form.examiner.label.text }} {{ assign_form.examiner(class_='input') }}</label>
+        <label>{{ assign_form.reviewer.label.text }} {{ assign_form.reviewer(class_='input') }}</label>
+        <div><button class="btn" type="submit">Save assignments</button></div>
+        <p class="muted small">Only active users with 2FA appear. The reviewer must be a different person.</p>
+      </form>
+    {% endif %}
+    {% if case.assignments %}
+      <p class="side-group">History</p>
+      <ul class="plain-list small">
+        {% for a in case.assignments %}
+          <li class="{{ 'muted' if a.ended_at }}">{{ a.role_on_case | capitalize }}: {{ a.user.name }}
+            — {{ a.assigned_at.strftime('%Y-%m-%d %H:%M') }}{% if a.ended_at %} to {{ a.ended_at.strftime('%Y-%m-%d %H:%M') }}{% endif %}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+    {% endcall %}
+  </div>
+</div>
+{% endblock %}

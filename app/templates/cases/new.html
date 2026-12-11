@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel %}
+{% from "auth/_field.html" import field %}
+{% block heading %}New case{% endblock %}
+
+{% block content %}
+<div class="cols-3-1">
+  {% call panel("Case request") %}
+  <form method="post" class="form" novalidate>
+    {{ form.csrf_token }}
+    {{ field(form.title, autofocus=True) }}
+    <div class="form-row">
+      <label class="grow">{{ form.category.label.text }} {{ form.category(class_='input') }}</label>
+      <label>{{ form.priority.label.text }} {{ form.priority(class_='input') }}</label>
+    </div>
+    {{ field(form.external_ref) }}
+    <label>{{ form.description.label.text }}
+      {{ form.description(class_='input', rows=6, placeholder='What needs to be examined and why. Do not paste evidence here.') }}
+      {% for e in form.description.errors %}<span class="field-error">{{ e }}</span>{% endfor %}
+    </label>
+    <div><button class="btn btn-primary" type="submit">Create case</button></div>
+  </form>
+  {% endcall %}
+
+  {% call panel("What happens next") %}
+  <ol class="checklist">
+    <li>The case gets a number like <span class="mono">EVT-2026-00001</span>.</li>
+    <li>Evidence is submitted and checked against its acquisition hash (step 4).</li>
+    <li>The evidence custodian assigns an examiner and a different reviewer.</li>
+    <li>Every step, view and change is written to the audit log.</li>
+  </ol>
+  {% endcall %}
+</div>
+{% endblock %}

@@ -13,6 +13,14 @@ from app.extensions import db  # noqa: E402
 
 PASSWORD = "correct horse battery staple"
 
+# Cheap Argon2 parameters for the test suite only, so it runs fast.
+# Production uses the library's recommended (RFC 9106) parameters.
+import app.auth.passwords as _pw  # noqa: E402
+from argon2 import PasswordHasher  # noqa: E402
+
+_pw._hasher = PasswordHasher(time_cost=1, memory_cost=1024, parallelism=1)
+_pw._DUMMY_HASH = _pw._hasher.hash("timing-equaliser-not-a-real-password")
+
 
 @pytest.fixture
 def app():
@@ -63,3 +71,15 @@ def login(client):
             return client.post("/auth/2fa/setup", data={"code": pyotp.TOTP(totp_secret(user)).now()})
         return client.post("/auth/2fa", data={"code": pyotp.TOTP(totp_secret(user)).now()})
     return _login
+
+
+@pytest.fixture
+def as_user(app):
+    """Return a separate signed-in test client for each user (several people at once)."""
+    def _as(user):
+        c = app.test_client()
+        c.post("/auth/login", data={"email": user.email, "password": PASSWORD})
+        r = c.post("/auth/2fa", data={"code": pyotp.TOTP(totp_secret(user)).now()})
+        assert r.status_code == 302 and "/auth/" not in r.headers["Location"], "sign-in failed"
+        return c
+    return _as

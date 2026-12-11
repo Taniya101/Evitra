@@ -60,7 +60,8 @@ class TestingConfig(Config):
     # Fixed key used only by the automated tests, never in a real deployment.
     SECRET_KEY = "test-only-not-secret"  # nosec B105
     DATA_ENCRYPTION_KEY = "00" * 32
-    SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    # CI also runs the suite against PostgreSQL by setting TEST_DATABASE_URL.
+    SQLALCHEMY_DATABASE_URI = os.environ.get("TEST_DATABASE_URL", "sqlite:///:memory:")
     WTF_CSRF_ENABLED = False
     SESSION_COOKIE_SECURE = False
     FORCE_HTTPS = False

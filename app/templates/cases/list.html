@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel, table, empty_row %}
+{% from "cases/_status.html" import status as status_badge with context %}
+{% block heading %}Cases{% endblock %}
+
+{% block actions %}
+  <form method="get" class="filter-form">
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    {% if scope %}<input type="hidden" name="scope" value="{{ scope }}">{% endif %}
+    <input class="input input-search" type="search" name="q" value="{{ search }}" placeholder="Case no. or title">
+    <button class="btn" type="submit">Search</button>
+  </form>
+  {% if current_user.can('evidence:submit') or current_user.can('cases:manage') %}
+    <a class="btn btn-primary" href="{{ url_for('cases.new_case') }}">New case</a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+{% call panel(states[status] if status else ('My cases' if scope == 'mine' else 'All cases visible to you'), cases | length ~ " cases") %}
+  {% call table(["Case no.", "Title", "Category", "Priority", "Status", "Examiner", "Reviewer", "Updated (UTC)"]) %}
+    {% for c in cases %}
+      <tr>
+        <td class="mono nowrap"><a href="{{ url_for('cases.detail', case_id=c.id) }}">{{ c.case_number }}</a></td>
+        <td>{{ c.title }}</td>
+        <td>{{ c.category_label }}</td>
+        <td class="{{ 'prio-urgent' if c.priority == 'urgent' }}">{{ c.priority_label }}</td>
+        <td>{{ status_badge(c.status) }}</td>
+        <td>{{ c.assignee('examiner').name if c.assignee('examiner') else '—' }}</td>
+        <td>{{ c.assignee('reviewer').name if c.assignee('reviewer') else '—' }}</td>
+        <td class="mono nowrap">{{ c.updated_at.strftime('%Y-%m-%d %H:%M') }}</td>
+      </tr>
+    {% else %}
+      {{ empty_row(8, "No cases to show.") }}
+    {% endfor %}
+  {% endcall %}
+{% endcall %}
+{% endblock %}

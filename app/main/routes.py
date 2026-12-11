@@ -2,9 +2,13 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, current_app, g, jsonify, render_template
 
+from ..audit.models import AuditEvent, AuditHead
 from ..auth.forms import ConfirmForm
 from ..auth.permissions import require_permission
-from ..extensions import limiter
+from ..cases import workflow
+from ..cases.access import visible_cases
+from ..cases.models import Case
+from ..extensions import db, limiter
 from ..navigation import BY_KEY, visible_modules
 
 bp = Blueprint("main", __name__)
@@ -20,6 +24,7 @@ def inject_shell():
         "modules": visible_modules(user if signed_in else None),
         "current_user": user if signed_in else None,
         "logout_form": ConfirmForm() if user is not None else None,
+        "states": workflow.STATES,
         "utc_now": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
         "env_name": current_app.config.get("EVITRA_ENV", "production"),
     }
@@ -31,13 +36,22 @@ def _page(key: str, template: str, **ctx):
 
 @bp.get("/")
 def dashboard():
-    return _page("dashboard", "main/dashboard.html")
+    user = g.user
+    cases_q = visible_cases(user)
+    counts = dict(cases_q.with_entities(Case.status, db.func.count(Case.id)).group_by(Case.status).all())
 
+    # "My queue": open cases where this user has a workflow step to take.
+    open_cases = cases_q.filter(Case.status != "closed").order_by(Case.updated_at).limit(200).all()
+    queue = [(c, steps) for c in open_cases if (steps := workflow.available(user, c))][:15]
 
-@bp.get("/cases")
-@require_permission("cases:view")
-def cases():
-    return _page("cases", "main/cases.html")
+    events = AuditEvent.query
+    if not user.can("audit:read"):
+        events = events.filter(AuditEvent.actor_id == user.id)
+    recent = events.order_by(AuditEvent.id.desc()).limit(10).all()
+
+    head = db.session.get(AuditHead, 1)
+    return _page("dashboard", "main/dashboard.html", counts=counts, queue=queue, recent=recent, head=head,
+                 open_total=sum(v for k, v in counts.items() if k != "closed"))
 
 
 @bp.get("/intake")
@@ -56,12 +70,6 @@ def examine():
 @require_permission("reports:draft", "reports:review", "reports:read")
 def review():
     return _page("review", "main/review.html")
-
-
-@bp.get("/audit")
-@require_permission("audit:read")
-def audit():
-    return _page("audit", "main/audit.html")
 
 
 @bp.get("/verify")

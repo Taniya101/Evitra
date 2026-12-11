@@ -22,8 +22,8 @@ blockchain so anyone can verify them without trusting EviTra's server.
 |---|---|---|
 | 1 | Foundation — config, layout, security headers, CI | ✅ Done |
 | 2 | Authentication — invites, Argon2id, TOTP, roles | ✅ Done |
-| 3 | Cases, workflow, audit log | ⏳ Next |
-| 4 | Evidence intake and encryption | — |
+| 3 | Cases, workflow, audit log | ✅ Done |
+| 4 | Evidence intake and encryption | ⏳ Next |
 | 5 | Analysis tools (isolated worker) | — |
 | 6 | Reports, peer review, disposal | — |
 | 7 | Blockchain anchoring | — |
@@ -67,15 +67,29 @@ pip-audit -r requirements.txt
 - **Deny by default**: every page needs a signed-in user with 2FA unless it is explicitly public.
 - **Six roles with separation of duties** — e.g. the lab admin manages people but cannot open evidence.
 
+## Cases and the audit log
+
+- **Case workflow as a state machine:** Submitted → Intake verified → Assigned → Under examination →
+  Peer review → Report approved → Working copy disposed → Closed. Steps can't be skipped, and each one
+  can only be taken by the right person (e.g. only the *assigned* reviewer can approve, and the reviewer
+  must be a different person from the examiner).
+- **Object-level access control:** examiners and reviewers only see cases they're assigned to; case
+  officers only see their own requests. Anything else returns 404, so case IDs can't be probed.
+- **Hash-chained audit log:** every sign-in, view, assignment and workflow step is recorded with the
+  hash of the previous entry. Auditors can re-verify the whole chain in one click.
+- **Append-only in the database itself:** triggers in SQLite and PostgreSQL reject any `UPDATE`,
+  `DELETE` or `TRUNCATE` on the audit table — tested in CI.
+
 ## Security checks on every push
 
 | Check | What it catches |
 |---|---|
-| **pytest** | Behaviour, including security headers and error-page leaks |
+| **pytest** (SQLite + PostgreSQL) | Behaviour: access control, 2FA, workflow rules, audit-chain tamper detection |
 | **Bandit** | Insecure Python patterns |
 | **pip-audit** | Dependencies with known vulnerabilities |
 | **Gitleaks** | Secrets accidentally committed |
 | **CodeQL** | Injection and data-flow vulnerabilities |
+| **Migrations** | Database migrations apply, roll back and re-apply cleanly on PostgreSQL |
 | **Dependabot** | Outdated dependencies |
 
 ## Configuration

@@ -10,7 +10,15 @@ from dataclasses import dataclass, field
 @dataclass(frozen=True)
 class SideItem:
     label: str
-    hint: str = ""
+    endpoint: str = ""                          # empty = not built yet (shown greyed out)
+    args: tuple[tuple[str, str], ...] = ()      # query arguments, e.g. (("status", "closed"),)
+
+    def is_active(self, endpoint: str, request_args) -> bool:
+        if endpoint != self.endpoint:
+            return False
+        wanted = dict(self.args)
+        current = {k: v for k, v in request_args.items() if k not in ("page", "q")}
+        return current == wanted
 
 
 @dataclass(frozen=True)
@@ -25,11 +33,14 @@ class Module:
 MODULES: tuple[Module, ...] = (
     Module("dashboard", "Dashboard", "main.dashboard",
            ("*",),
-           (("Overview", (SideItem("My queue"), SideItem("Integrity status"), SideItem("Recent activity"))),)),
-    Module("cases", "Cases", "main.cases",
+           (("Overview", (SideItem("Overview", "main.dashboard"), SideItem("Your account", "auth.account"))),)),
+    Module("cases", "Cases", "cases.list_cases",
            ("cases:view",),
-           (("Cases", (SideItem("All cases"), SideItem("Assigned to me"), SideItem("Awaiting review"),
-                       SideItem("Closed"))),)),
+           (("Cases", (SideItem("All cases", "cases.list_cases"),
+                       SideItem("Mine", "cases.list_cases", (("scope", "mine"),)),
+                       SideItem("Awaiting review", "cases.list_cases", (("status", "peer_review"),)),
+                       SideItem("Closed", "cases.list_cases", (("status", "closed"),)),
+                       SideItem("New case", "cases.new_case"))),)),
     Module("intake", "Intake", "main.intake",
            ("evidence:submit", "evidence:intake"),
            (("Evidence intake", (SideItem("Submit evidence"), SideItem("Pending verification"),
@@ -43,17 +54,16 @@ MODULES: tuple[Module, ...] = (
            ("reports:draft", "reports:review", "reports:read"),
            (("Reports", (SideItem("Drafts"), SideItem("Awaiting peer review"), SideItem("Approved"),
                          SideItem("Section 63 data"))),)),
-    Module("audit", "Audit", "main.audit",
+    Module("audit", "Audit", "audit.events",
            ("audit:read",),
-           (("Audit", (SideItem("Event log"), SideItem("Chain verification"), SideItem("Anchors"),
-                       SideItem("Custody timeline"))),)),
+           (("Audit", (SideItem("Event log", "audit.events"), SideItem("Chain verification", "audit.verify"),
+                       SideItem("Anchors"))),)),
     Module("verify", "Verify", "main.verify",
            ("public",),
            (("Verification", (SideItem("Verify a file"), SideItem("Verify a receipt"))),)),
     Module("admin", "Admin", "admin.users",
            ("users:manage",),
-           (("Administration", (SideItem("Users"), SideItem("Invites"), SideItem("Roles & permissions"),
-                                SideItem("Retention policy"))),)),
+           (("Administration", (SideItem("Users & invites", "admin.users"), SideItem("Retention policy"))),)),
 )
 
 BY_KEY = {m.key: m for m in MODULES}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel %}
+{% block heading %}Chain verification{% endblock %}
+
+{% block actions %}
+  <a class="btn" href="{{ url_for('audit.verify') }}">Run again</a>
+  <a class="btn" href="{{ url_for('audit.events') }}">Back to log</a>
+{% endblock %}
+
+{% block content %}
+{% if report.ok %}
+<div class="result result-ok">
+  <p class="result-title">Chain intact</p>
+  <p>All {{ report.checked }} entries were re-hashed from the first to the last. Every entry matches its
+  stored hash, and every link to the previous entry is unbroken.</p>
+</div>
+{% else %}
+<div class="result result-bad">
+  <p class="result-title">Chain broken at entry #{{ report.broken_at }}</p>
+  <p>{{ report.reason }} {{ report.checked }} entries before it verified correctly.
+  Treat the log from this point as untrustworthy and investigate.</p>
+</div>
+{% endif %}
+
+{% call panel("Details") %}
+<dl class="kv">
+  <dt>Entries verified</dt><dd class="mono">{{ report.checked }}</dd>
+  <dt>Head hash</dt><dd class="mono hash-full">{{ report.head_hash }}</dd>
+  <dt>Method</dt><dd>SHA-256 over each entry's canonical JSON plus the previous entry's hash.</dd>
+  <dt>On-chain anchor</dt><dd class="muted">The head hash will be anchored on the blockchain in step 7, which also
+    makes deleting the newest entries detectable by anyone.</dd>
+</dl>
+{% endcall %}
+{% endblock %}

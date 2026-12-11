@@ -80,6 +80,26 @@ Submitted → Intake verified → Assigned → Under examination → Peer review
 
 Every transition is an audit event. Invalid transitions are rejected by the server.
 
+| Step | Who may take it | Precondition |
+|---|---|---|
+| Submitted → Intake verified | Evidence custodian | *(step 4: a verified evidence item)* |
+| Intake verified → Assigned | Evidence custodian | Examiner and a different reviewer assigned |
+| Assigned → Under examination | The assigned examiner | — |
+| Under examination → Peer review | The assigned examiner | *(step 6: a draft report)* |
+| Peer review → Report approved | The assigned reviewer | — |
+| Peer review → Under examination | The assigned reviewer | Written reason |
+| Report approved → Working copy disposed | Evidence custodian | *(step 6: crypto-shred done)* |
+| Working copy disposed → Closed | Evidence custodian | — |
+
+Assignments can change until the report goes to peer review; after that they are frozen.
+Reassignment never deletes the old assignment — it is ended, so the history of who had access remains.
+
+### Who can see a case
+- Custodian and auditor: all cases. Case officer: cases they requested.
+- Examiner / reviewer: only cases they are **currently** assigned to.
+- Lab admin: none.
+- A case the user may not see returns **404**, not 403, so IDs cannot be probed.
+
 ---
 
 ## 5. Evidence lifecycle
@@ -154,8 +174,12 @@ Items show **"Pending anchor"** until the transaction is confirmed. The app neve
 - Every event: who, role, action, target (by hash/ID), UTC timestamp, IP, and the
   **previous entry's hash**. Each entry's hash covers all of these → a hash chain.
 - Views and downloads are logged, not only changes.
-- The audit log is **append-only at the database level**: the app's Postgres role has `INSERT` and
-  `SELECT` only — no `UPDATE`, `DELETE` or `TRUNCATE`.
+- The audit log is **append-only at the database level**: triggers reject every `UPDATE`, `DELETE`
+  and `TRUNCATE` on `audit_events`, whoever runs them. In production the app should connect as a role
+  that does not own the table, so it cannot drop the triggers either.
+- Appends are serialised by locking a single "chain head" row, so two requests can never chain onto
+  the same previous entry. The head also makes deletion of the newest entries detectable locally.
+- **Verify chain** re-computes every hash from the first entry; auditors can run it at any time.
 - The chain's head hash is anchored with every batch. Editing or deleting any entry breaks the chain
   and no longer matches the anchor.
 - Identities stay in the private database; only hashes reach the chain.
