@@ -1,0 +1,17 @@
+{% extends "auth/_layout.html" %}
+{% from "auth/_field.html" import field %}
+{% block title %}Two-factor authentication{% endblock %}
+{% block heading %}Two-factor authentication{% endblock %}
+
+{% block content %}
+<p class="muted form-note">Enter the 6-digit code from your authenticator app.</p>
+<form method="post" class="form" novalidate>
+  {{ form.csrf_token }}
+  {{ field(form.code, autocomplete='one-time-code', mono=True, autofocus=True, inputmode='numeric') }}
+  <button class="btn btn-primary btn-block" type="submit">Verify</button>
+</form>
+<form method="post" action="{{ url_for('auth.logout') }}" class="form-note">
+  {{ form.csrf_token }}
+  <button class="link-button" type="submit">Cancel and sign out</button>
+</form>
+{% endblock %}

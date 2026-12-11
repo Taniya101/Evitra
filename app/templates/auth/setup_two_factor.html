@@ -1,0 +1,24 @@
+{% extends "auth/_layout.html" %}
+{% from "auth/_field.html" import field %}
+{% block title %}Set up two-factor authentication{% endblock %}
+{% block heading %}Set up two-factor authentication{% endblock %}
+
+{% block content %}
+<p class="muted form-note">Two-factor authentication is required for every EviTra account.</p>
+<ol class="checklist">
+  <li>Open Google Authenticator, Microsoft Authenticator or Authy on your phone.</li>
+  <li>Scan this QR code, or type the key manually.</li>
+  <li>Enter the 6-digit code the app shows.</li>
+</ol>
+
+<div class="qr-box">
+  <img src="{{ qr }}" alt="QR code for your authenticator app" width="180" height="180">
+  <p class="muted small">Key: <span class="mono">{{ secret }}</span></p>
+</div>
+
+<form method="post" class="form" novalidate>
+  {{ form.csrf_token }}
+  {{ field(form.code, autocomplete='one-time-code', mono=True, autofocus=True, inputmode='numeric') }}
+  <button class="btn btn-primary btn-block" type="submit">Turn on 2FA</button>
+</form>
+{% endblock %}

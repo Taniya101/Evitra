@@ -259,3 +259,30 @@ a.btn { display: inline-block; }
   .cols-2 { grid-template-columns: 1fr; }
   .stats { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* ================= Auth & account ================= */
+
+.auth-body { display: grid; place-items: center; min-height: 100vh; background: var(--bg-deep); }
+.auth-wrap { width: 100%; max-width: 400px; padding: 24px 16px; display: flex; flex-direction: column; gap: 14px; }
+.auth-brand { display: flex; align-items: center; gap: 8px; justify-content: center; font-weight: 650; font-size: 16px; }
+.auth-card .panel-body { display: flex; flex-direction: column; gap: 12px; }
+.auth-foot { text-align: center; }
+
+.btn-block { width: 100%; padding: 8px 12px; }
+.btn-small { padding: 3px 10px; font-size: 12px; }
+.inline-form { display: inline; margin-left: 10px; }
+.link-button { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
+.link-button:hover { text-decoration: underline; }
+.field-error { color: var(--bad); font-size: 12px; }
+.flash-inline { margin: 0; }
+.form-note { margin: 0; }
+.qr-box { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px;
+          background: var(--bg-deep); border: 1px solid var(--border); border-radius: 4px; }
+.qr-box img { background: #fff; padding: 8px; border-radius: 4px; }
+.notice-key { border-left-color: var(--warn); color: var(--text); display: flex; flex-direction: column; gap: 6px; }
+.select-all { user-select: all; word-break: break-all; color: var(--accent); }
+.truncate { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.panel-actions { padding-top: 12px; }
+a.user-chip { color: var(--text); }
+a.user-chip:hover { text-decoration: none; }
+.user-name { font-weight: 500; }

@@ -5,7 +5,6 @@ full list of variables. In production the app refuses to start if a
 required secret is missing, rather than silently using a weak default.
 """
 import os
-from datetime import timedelta
 
 
 def _bool(name: str, default: bool = False) -> bool:
@@ -25,7 +24,18 @@ class Config:
     SESSION_COOKIE_HTTPONLY = True          # JavaScript cannot read the cookie
     SESSION_COOKIE_SECURE = True            # only sent over HTTPS
     SESSION_COOKIE_SAMESITE = "Lax"         # blocks most cross-site request forgery
-    PERMANENT_SESSION_LIFETIME = timedelta(minutes=int(os.environ.get("SESSION_MINUTES", "30")))
+
+    # --- Sign-in sessions (server-side, design doc §10.5) ---
+    SESSION_IDLE_MINUTES = int(os.environ.get("SESSION_IDLE_MINUTES", "30"))
+    SESSION_ABSOLUTE_HOURS = int(os.environ.get("SESSION_ABSOLUTE_HOURS", "12"))
+
+    # --- Authentication ---
+    # 32-byte key (64 hex chars) that encrypts sensitive fields such as 2FA secrets.
+    DATA_ENCRYPTION_KEY = os.environ.get("DATA_ENCRYPTION_KEY")
+    LOGIN_MAX_FAILURES = int(os.environ.get("LOGIN_MAX_FAILURES", "5"))
+    LOCKOUT_MINUTES = int(os.environ.get("LOCKOUT_MINUTES", "15"))
+    INVITE_HOURS = int(os.environ.get("INVITE_HOURS", "24"))
+    TOTP_ISSUER = os.environ.get("TOTP_ISSUER", "EviTra")
 
     # --- CSRF ---
     WTF_CSRF_TIME_LIMIT = 3600
@@ -49,6 +59,7 @@ class TestingConfig(Config):
     TESTING = True
     # Fixed key used only by the automated tests, never in a real deployment.
     SECRET_KEY = "test-only-not-secret"  # nosec B105
+    DATA_ENCRYPTION_KEY = "00" * 32
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     WTF_CSRF_ENABLED = False
     SESSION_COOKIE_SECURE = False
@@ -86,6 +97,17 @@ def validate(app) -> None:
             raise RuntimeError("SECRET_KEY must be set in the environment.")
     elif not app.config.get("TESTING") and len(key) < 32:
         raise RuntimeError("SECRET_KEY must be at least 32 characters.")
+
+    dek = app.config.get("DATA_ENCRYPTION_KEY") or ""
+    try:
+        valid_dek = len(bytes.fromhex(dek)) == 32
+    except ValueError:
+        valid_dek = False
+    if not valid_dek:
+        raise RuntimeError(
+            "DATA_ENCRYPTION_KEY must be 64 hex characters. Generate one with: "
+            'python -c "import secrets; print(secrets.token_hex(32))"'
+        )
 
     if not app.config.get("DEBUG") and not app.config.get("TESTING"):
         if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):

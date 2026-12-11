@@ -21,8 +21,8 @@ blockchain so anyone can verify them without trusting EviTra's server.
 | Step | Area | Status |
 |---|---|---|
 | 1 | Foundation — config, layout, security headers, CI | ✅ Done |
-| 2 | Authentication — invites, Argon2id, TOTP, roles | ⏳ Next |
-| 3 | Cases, workflow, audit log | — |
+| 2 | Authentication — invites, Argon2id, TOTP, roles | ✅ Done |
+| 3 | Cases, workflow, audit log | ⏳ Next |
 | 4 | Evidence intake and encryption | — |
 | 5 | Analysis tools (isolated worker) | — |
 | 6 | Reports, peer review, disposal | — |
@@ -42,8 +42,11 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
 
 cp .env.example .env               # Windows: copy .env.example .env
-# Fill in SECRET_KEY:  python -c "import secrets; print(secrets.token_hex(32))"
+# Fill in SECRET_KEY and DATA_ENCRYPTION_KEY — generate each with:
+#   python -c "import secrets; print(secrets.token_hex(32))"
 
+flask --app wsgi db upgrade        # create the database tables
+flask --app wsgi create-admin      # first lab admin (prompts for a password)
 flask --app wsgi run               # http://127.0.0.1:5000
 ```
 
@@ -54,6 +57,15 @@ pytest
 bandit -r app -ll
 pip-audit -r requirements.txt
 ```
+
+## Accounts and access
+
+- **Invite-only.** The first admin is created from the command line; everyone else joins through a
+  single-use invite link that expires after 24 hours.
+- **Passwords** hashed with Argon2id. **2FA (TOTP) is mandatory** and set up at first sign-in.
+- **Server-side sessions**: signing out, changing a password or disabling a user ends sessions immediately.
+- **Deny by default**: every page needs a signed-in user with 2FA unless it is explicitly public.
+- **Six roles with separation of duties** — e.g. the lab admin manages people but cannot open evidence.
 
 ## Security checks on every push
 

@@ -1,0 +1,7 @@
+{% macro field(f, autocomplete='', mono=False, autofocus=False, inputmode='') -%}
+<label>{{ f.label.text }}
+  {{ f(class_='input' ~ (' mono' if mono else ''), autocomplete=autocomplete or None,
+       autofocus=autofocus or None, inputmode=inputmode or None) }}
+  {% for e in f.errors %}<span class="field-error">{{ e }}</span>{% endfor %}
+</label>
+{%- endmacro %}

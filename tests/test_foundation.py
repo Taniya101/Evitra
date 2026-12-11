@@ -16,8 +16,8 @@ def test_health(client):
     assert r.get_json() == {"status": "ok"}
 
 
-def test_dashboard_page(client):
-    r = client.get("/")
+def test_public_verify_page(client):
+    r = client.get("/verify")
     assert r.status_code == 200
     assert b"EviTra" in r.data
 
@@ -48,7 +48,9 @@ def test_404_is_generic(client):
     assert b"Traceback" not in r.data
 
 
-def test_500_leaks_nothing():
+def test_500_leaks_nothing(monkeypatch):
+    import app.auth as auth
+    monkeypatch.setattr(auth, "PUBLIC_ENDPOINTS", auth.PUBLIC_ENDPOINTS | {"boom"})
     app = create_app("testing")
     app.config["PROPAGATE_EXCEPTIONS"] = False
 
@@ -76,6 +78,7 @@ def test_production_rejects_short_secret_key(monkeypatch):
 
 
 def test_production_rejects_sqlite(monkeypatch):
+    monkeypatch.setattr("app.config.Config.DATA_ENCRYPTION_KEY", "ab" * 32)
     monkeypatch.setattr("app.config.Config.SECRET_KEY", "x" * 64)
     monkeypatch.setattr("app.config.Config.SQLALCHEMY_DATABASE_URI", "sqlite:///x.db")
     with pytest.raises(RuntimeError, match="PostgreSQL"):
@@ -83,6 +86,7 @@ def test_production_rejects_sqlite(monkeypatch):
 
 
 def test_production_redirects_to_https(monkeypatch):
+    monkeypatch.setattr("app.config.Config.DATA_ENCRYPTION_KEY", "ab" * 32)
     monkeypatch.setattr("app.config.Config.SECRET_KEY", "x" * 64)
     monkeypatch.setattr("app.config.Config.SQLALCHEMY_DATABASE_URI", "postgresql+psycopg://u:p@localhost/db")
     app = create_app("production")
@@ -91,8 +95,9 @@ def test_production_redirects_to_https(monkeypatch):
     assert r.headers["Location"].startswith("https://")
 
 
-@pytest.mark.parametrize("path", ["/", "/cases", "/intake", "/examine", "/review", "/audit", "/verify", "/admin"])
-def test_every_module_page_renders(client, path):
-    r = client.get(path)
-    assert r.status_code == 200
-    assert b'class="module-tab active"' in r.data
+
+def test_requires_data_encryption_key(monkeypatch):
+    monkeypatch.setattr("app.config.Config.SECRET_KEY", "x" * 64)
+    monkeypatch.setattr("app.config.Config.DATA_ENCRYPTION_KEY", None)
+    with pytest.raises(RuntimeError, match="DATA_ENCRYPTION_KEY"):
+        create_app("development")

@@ -1,0 +1,13 @@
+{% extends "auth/_layout.html" %}
+{% from "auth/_field.html" import field %}
+{% block heading %}Sign in{% endblock %}
+
+{% block content %}
+<form method="post" class="form" novalidate>
+  {{ form.csrf_token }}
+  {{ field(form.email, autocomplete='username', autofocus=True) }}
+  {{ field(form.password, autocomplete='current-password') }}
+  <button class="btn btn-primary btn-block" type="submit">Continue</button>
+</form>
+<p class="muted small form-note">Accounts are invite-only. Ask your lab admin for an invite.</p>
+{% endblock %}

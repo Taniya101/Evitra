@@ -24,15 +24,25 @@
       {% endfor %}
     </nav>
     <div class="topbar-right">
-      <span class="user-chip" title="Sign-in arrives in step 2">
-        <span class="avatar" aria-hidden="true">?</span>
-        Not signed in
-      </span>
+      {% if current_user %}
+        <a class="user-chip" href="{{ url_for('auth.account') }}" title="Your account">
+          <span class="avatar" aria-hidden="true">{{ current_user.name[:1] | upper }}</span>
+          <span class="user-name">{{ current_user.name }}</span>
+          <span class="badge badge-step">{{ current_user.role_label }}</span>
+        </a>
+        <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-small" type="submit">Sign out</button>
+        </form>
+      {% else %}
+        <a class="btn btn-small" href="{{ url_for('auth.login') }}">Sign in</a>
+      {% endif %}
     </div>
   </header>
 
   {# ---------- Case context bar ---------- #}
   <div class="contextbar">
+    {% if current_user %}
     <span class="ctx-label">Case</span>
     <span class="ctx-value muted">None open</span>
     <span class="ctx-sep"></span>
@@ -41,6 +51,9 @@
     <span class="ctx-sep"></span>
     <span class="ctx-label">Integrity</span>
     <span class="badge badge-neutral">No items</span>
+    {% else %}
+    <span class="ctx-value muted">Public verification — no account needed</span>
+    {% endif %}
   </div>
 
   <div class="body">

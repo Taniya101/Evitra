@@ -214,8 +214,13 @@ Examiner notes are **contemporaneous and append-only**: timestamped, can be adde
 ### 10.2 Authentication
 - Passwords hashed with **Argon2id**; minimum length, checked against common-password lists.
 - **TOTP 2FA mandatory** for every role that touches evidence; codes cannot be reused in the same window.
-- Invite and password-reset tokens: 32+ random bytes, **stored hashed**, single-use, expire in
-  30–60 minutes.
+- Invite tokens: 32 random bytes, **stored hashed**, single-use, expire after 24 hours (configurable),
+  shown to the admin once. The first admin is created from the command line, never the web.
+- 2FA is enrolled at first sign-in; the pending secret is stored encrypted until a valid code confirms it.
+- Lockout after 5 failed password or 2FA attempts (15 minutes). Error messages never reveal whether an
+  email exists, and unknown emails are checked against a dummy hash so timing reveals nothing either.
+- **Deny by default:** every endpoint requires a signed-in user who passed 2FA unless it is on an
+  explicit public list (sign-in, invite acceptance, Verify, health).
 
 ### 10.3 Malicious files
 - Evidence is never executed, never served inline: `Content-Type: application/octet-stream`,
@@ -236,7 +241,8 @@ Examiner notes are **contemporaneous and append-only**: timestamped, can be adde
 
 ### 10.5 Sessions and tokens
 - **Server-side sessions** (stored in the database), so disabling a user ends their sessions immediately.
-  No JWT.
+  No JWT. Only the SHA-256 of the session token is stored; the cookie uses the `__Host-` prefix in
+  production. The token is replaced after 2FA (prevents session fixation).
 - Cookies: `HttpOnly`, `Secure`, `SameSite=Lax`; session ID regenerated at login; idle and absolute timeouts.
 - CSRF tokens on every state-changing form (Flask-WTF).
 - Token comparisons with `hmac.compare_digest()`.

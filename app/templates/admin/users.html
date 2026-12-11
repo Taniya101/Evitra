@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel, table, empty_row %}
+{% from "auth/_field.html" import field %}
+{% block heading %}Users &amp; access{% endblock %}
+
+{% block content %}
+{% if new_link %}
+<div class="notice notice-key">
+  <p><strong>Invite created.</strong> Send this link to the user through a trusted channel.
+  It works once, expires in {{ config.INVITE_HOURS }} hours, and <strong>won't be shown again</strong>.</p>
+  <p class="mono select-all">{{ new_link }}</p>
+</div>
+{% endif %}
+
+<div class="cols-2">
+  {% call panel("Invite a user", "Invite-only — no public sign-up") %}
+  <form method="post" action="{{ url_for('admin.create_invite') }}" class="form" novalidate>
+    {{ form.csrf_token }}
+    {{ field(form.email, autocomplete='off') }}
+    {{ field(form.role) }}
+    <div><button class="btn btn-primary" type="submit">Create invite link</button></div>
+  </form>
+  {% endcall %}
+
+  {% call panel("Pending invites", invites | length ~ " open") %}
+    {% call table(["Email", "Role", "Expires (UTC)", ""]) %}
+      {% for i in invites %}
+        <tr>
+          <td>{{ i.email }}</td>
+          <td>{{ i.role_label }}</td>
+          <td class="mono">{{ i.expires_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td>
+            <form method="post" action="{{ url_for('admin.revoke_invite', invite_id=i.id) }}">
+              {{ confirm.csrf_token }}
+              <button class="btn btn-small" type="submit">Revoke</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        {{ empty_row(4, "No pending invites.") }}
+      {% endfor %}
+    {% endcall %}
+  {% endcall %}
+</div>
+
+{% call panel("Users", users | length ~ " accounts") %}
+  {% call table(["Name", "Email", "Role", "2FA", "Status", "Last sign-in (UTC)", ""]) %}
+    {% for u in users %}
+      <tr>
+        <td>{{ u.name }}</td>
+        <td>{{ u.email }}</td>
+        <td>{{ u.role_label }}</td>
+        <td>{% if u.mfa_enrolled %}<span class="badge badge-ok">On</span>{% else %}<span class="badge badge-warn">Pending</span>{% endif %}</td>
+        <td>
+          {% if not u.is_active %}<span class="badge badge-bad">Disabled</span>
+          {% elif u.is_locked() %}<span class="badge badge-warn">Locked</span>
+          {% else %}<span class="badge badge-ok">Active</span>{% endif %}
+        </td>
+        <td class="mono">{{ u.last_login_at.strftime('%Y-%m-%d %H:%M') if u.last_login_at else '—' }}</td>
+        <td>
+          {% if u.id != current_user.id %}
+          <form method="post" action="{{ url_for('admin.set_active', user_id=u.id, action='enable' if not u.is_active else 'disable') }}">
+            {{ confirm.csrf_token }}
+            <button class="btn btn-small" type="submit">{{ 'Enable' if not u.is_active else 'Disable' }}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+  {% endcall %}
+{% endcall %}
+
+{% call panel("Roles", "Separation of duties") %}
+  {% call table(["Role", "Can", "Cannot"]) %}
+    <tr><td>Lab admin</td><td>Invite users, disable accounts</td><td>Access evidence or findings</td></tr>
+    <tr><td>Case officer</td><td>Submit evidence, receive approved reports</td><td>Analyse, see work in progress</td></tr>
+    <tr><td>Evidence custodian</td><td>Verify intake, assign cases, approve disposal</td><td>Analyse</td></tr>
+    <tr><td>Examiner</td><td>Analyse assigned evidence, write notes, draft reports</td><td>Approve own report</td></tr>
+    <tr><td>Technical reviewer</td><td>Reproduce findings, approve or reject reports</td><td>Review own cases</td></tr>
+    <tr><td>Auditor</td><td>Read everything, verify the audit chain</td><td>Change anything</td></tr>
+  {% endcall %}
+{% endcall %}
+{% endblock %}

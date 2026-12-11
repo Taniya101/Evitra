@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block title %}Sign in{% endblock %} · EviTra</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="auth-body">
+  <main class="auth-wrap">
+    <div class="auth-brand">
+      <span class="brand-mark" aria-hidden="true">E</span>
+      <span>EviTra</span>
+    </div>
+
+    <section class="auth-card panel">
+      <header class="panel-head"><h2>{% block heading %}{% endblock %}</h2></header>
+      <div class="panel-body">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }} flash-inline" role="status">{{ message }}</div>
+          {% endfor %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </div>
+    </section>
+
+    <p class="auth-foot muted small">
+      Authorised users only. All activity is recorded in a tamper-evident audit log.
+      · <a href="{{ url_for('main.verify') }}">Verify a file</a>
+    </p>
+  </main>
+</body>
+</html>

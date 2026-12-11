@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel, table %}
+{% from "auth/_field.html" import field %}
+{% block title %}Account{% endblock %}
+{% block heading %}Your account{% endblock %}
+
+{% block content %}
+<div class="cols-2">
+  {% call panel("Profile") %}
+  <dl class="kv">
+    <dt>Name</dt><dd>{{ current_user.name }}</dd>
+    <dt>Email</dt><dd>{{ current_user.email }}</dd>
+    <dt>Role</dt><dd>{{ current_user.role_label }}</dd>
+    <dt>Two-factor</dt><dd><span class="badge badge-ok">On</span></dd>
+    <dt>Member since (UTC)</dt><dd class="mono">{{ current_user.created_at.strftime('%Y-%m-%d %H:%M') }}</dd>
+  </dl>
+  {% endcall %}
+
+  {% call panel("Change password") %}
+  <form method="post" class="form" novalidate>
+    {{ form.csrf_token }}
+    {{ field(form.current, autocomplete='current-password') }}
+    {{ field(form.password, autocomplete='new-password') }}
+    {{ field(form.confirm, autocomplete='new-password') }}
+    <div><button class="btn btn-primary" type="submit">Change password</button></div>
+  </form>
+  {% endcall %}
+</div>
+
+{% call panel("Active sessions", active_sessions | length ~ " signed in") %}
+  {% call table(["Started (UTC)", "Last seen (UTC)", "IP", "Browser", ""]) %}
+    {% for s in active_sessions %}
+      <tr>
+        <td class="mono">{{ s.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td class="mono">{{ s.last_seen_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td class="mono">{{ s.ip }}</td>
+        <td class="truncate">{{ s.user_agent }}</td>
+        <td>{% if s.id == g.user_session.id %}<span class="badge badge-ok">This session</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+  {% endcall %}
+  <form method="post" action="{{ url_for('auth.sign_out_others') }}" class="panel-actions">
+    {{ confirm.csrf_token }}
+    <button class="btn" type="submit">Sign out all other sessions</button>
+  </form>
+{% endcall %}
+{% endblock %}

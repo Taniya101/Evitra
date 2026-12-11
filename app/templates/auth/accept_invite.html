@@ -1,0 +1,19 @@
+{% extends "auth/_layout.html" %}
+{% from "auth/_field.html" import field %}
+{% block title %}Create your account{% endblock %}
+{% block heading %}Create your account{% endblock %}
+
+{% block content %}
+<dl class="kv form-note">
+  <dt>Email</dt><dd>{{ invite.email }}</dd>
+  <dt>Role</dt><dd>{{ invite.role_label }}</dd>
+</dl>
+<form method="post" class="form" novalidate>
+  {{ form.csrf_token }}
+  {{ field(form.name, autocomplete='name', autofocus=True) }}
+  {{ field(form.password, autocomplete='new-password') }}
+  {{ field(form.confirm, autocomplete='new-password') }}
+  <p class="muted small">At least 12 characters. A passphrase of several words works well.</p>
+  <button class="btn btn-primary btn-block" type="submit">Create account</button>
+</form>
+{% endblock %}
