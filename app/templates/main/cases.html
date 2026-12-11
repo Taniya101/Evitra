@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel, table, empty_row %}
+
+{% block actions %}
+  <input class="input input-search" type="search" placeholder="Search case no. or title" disabled>
+  <button class="btn btn-primary" type="button" disabled title="Arrives in step 3">New case</button>
+{% endblock %}
+
+{% block content %}
+{% call panel("All cases", "0 cases") %}
+  {% call table(["Case no.", "Title", "Type", "Status", "Examiner", "Evidence", "Updated (UTC)"]) %}
+    {{ empty_row(7, "No cases yet. Cases are created by the evidence custodian (step 3).") }}
+  {% endcall %}
+{% endcall %}
+{% endblock %}

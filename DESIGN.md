@@ -267,7 +267,20 @@ Examiner notes are **contemporaneous and append-only**: timestamped, can be adde
 
 ---
 
-## 12. Tech stack
+## 12. User interface
+
+Styled after professional forensic suites (EnCase, Magnet AXIOM): dense, neutral, tool-like.
+
+- **Top module bar** following the workflow: Dashboard → Cases → Intake → Examine → Review → Audit →
+  Verify → Admin. Once roles exist, each user only sees the modules their role allows.
+- **Case context bar** showing the open case, evidence item and its integrity state.
+- **Module sidebar** that changes per module.
+- **Examination workspace** in three panes: evidence items · artifacts · details.
+- **Status bar** with server state, environment, chain network, anchor queue and a live UTC clock
+  (all forensic timestamps are UTC).
+- Pages show honest empty states, never sample data.
+
+## 13. Tech stack
 
 | Layer | Choice |
 |---|---|
@@ -285,7 +298,7 @@ Examiner notes are **contemporaneous and append-only**: timestamped, can be adde
 
 ---
 
-## 13. Build plan
+## 14. Build plan
 
 1. **Foundation** — repo layout, config from env, base layout and styling, CI with security scans.
 2. **Authentication** — invites, Argon2id, TOTP, server-side sessions, roles and permissions.
@@ -299,7 +312,7 @@ Examiner notes are **contemporaneous and append-only**: timestamped, can be adde
 
 ---
 
-## 14. Known limitations
+## 15. Known limitations
 
 - The chain proves data was unchanged since anchoring, not that it was genuine before intake.
 - Running on a testnet: anchors are public and permanent, but not on a production network.

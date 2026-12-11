@@ -4,7 +4,7 @@ import logging
 from flask import Flask
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from .config import get_config, validate
+from .config import CONFIGS, get_config, validate
 from .errors import init_errors
 from .extensions import csrf, db, limiter
 from .security import init_security
@@ -12,7 +12,9 @@ from .security import init_security
 
 def create_app(env: str | None = None) -> Flask:
     app = Flask(__name__)
-    app.config.from_object(get_config(env))
+    cfg = get_config(env)
+    app.config.from_object(cfg)
+    app.config["EVITRA_ENV"] = next(k for k, v in CONFIGS.items() if v is cfg)
     validate(app)
 
     # Free hosts run the app behind a proxy; trust exactly one hop so

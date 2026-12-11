@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel %}
+{% block heading %}Verify evidence integrity{% endblock %}
+
+{% block content %}
+<div class="cols-2">
+  {% call panel("Verify a file", "Public — no account needed") %}
+  <div class="dropzone" aria-disabled="true">
+    <p class="dz-title">Drop the evidence file and its receipt here</p>
+    <p class="muted">The file is hashed in your browser and never uploaded.</p>
+    <span class="badge badge-step">Arrives in step 8</span>
+  </div>
+  {% endcall %}
+
+  {% call panel("What gets checked") %}
+  <ol class="checklist">
+    <li>Your browser computes the file's SHA-256.</li>
+    <li>It is combined with the salt from your receipt.</li>
+    <li>The Merkle proof in the receipt rebuilds the batch root.</li>
+    <li>That root is compared with the one stored on the blockchain.</li>
+    <li>The receipt's Ed25519 signature is checked.</li>
+  </ol>
+  <p class="muted small">A match proves the file is unchanged since it was anchored. It does not prove the
+  file was genuine before intake.</p>
+  {% endcall %}
+</div>
+{% endblock %}

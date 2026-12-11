@@ -16,7 +16,7 @@ def test_health(client):
     assert r.get_json() == {"status": "ok"}
 
 
-def test_overview_page(client):
+def test_dashboard_page(client):
     r = client.get("/")
     assert r.status_code == 200
     assert b"EviTra" in r.data
@@ -89,3 +89,10 @@ def test_production_redirects_to_https(monkeypatch):
     r = app.test_client().get("/")
     assert r.status_code == 301
     assert r.headers["Location"].startswith("https://")
+
+
+@pytest.mark.parametrize("path", ["/", "/cases", "/intake", "/examine", "/review", "/audit", "/verify", "/admin"])
+def test_every_module_page_renders(client, path):
+    r = client.get(path)
+    assert r.status_code == 200
+    assert b'class="module-tab active"' in r.data

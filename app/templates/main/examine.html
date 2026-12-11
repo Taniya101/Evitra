@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty, table, empty_row %}
+{% block heading %}Examination workspace{% endblock %}
+
+{% block actions %}
+  <button class="btn" type="button" disabled>Run tool</button>
+  <button class="btn" type="button" disabled>Add note</button>
+{% endblock %}
+
+{% block content %}
+<div class="panes">
+  <section class="pane pane-tree">
+    <header class="pane-head">Evidence items</header>
+    {{ empty("No evidence open", "Assigned working copies appear here.") }}
+  </section>
+
+  <section class="pane pane-main">
+    <header class="pane-head">Artifacts</header>
+    {% call table(["Type", "Name / value", "Source", "Tool", "Found (UTC)"]) %}
+      {{ empty_row(5, "Run a tool on an evidence item to list artifacts.") }}
+    {% endcall %}
+  </section>
+
+  <section class="pane pane-detail">
+    <header class="pane-head">Details</header>
+    {{ empty("Nothing selected", "Metadata, hex view and hashes for the selected artifact.", "5") }}
+  </section>
+</div>
+{% endblock %}

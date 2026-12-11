@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel, empty, table, empty_row %}
+
+{% block content %}
+<div class="stats">
+  <div class="stat"><span class="stat-num">0</span><span class="stat-label">Open cases</span></div>
+  <div class="stat"><span class="stat-num">0</span><span class="stat-label">Awaiting intake check</span></div>
+  <div class="stat"><span class="stat-num">0</span><span class="stat-label">Under examination</span></div>
+  <div class="stat"><span class="stat-num">0</span><span class="stat-label">Awaiting peer review</span></div>
+  <div class="stat"><span class="stat-num">0</span><span class="stat-label">Pending anchor</span></div>
+</div>
+
+{% call panel("Case workflow", "Every transition is logged") %}
+<ol class="workflow">
+  {% for s in ["Submitted", "Intake verified", "Assigned", "Under examination", "Peer review",
+               "Report approved", "Working copy disposed", "Closed"] %}
+    <li class="wf-step"><span class="wf-num">{{ loop.index }}</span>{{ s }}</li>
+  {% endfor %}
+</ol>
+{% endcall %}
+
+<div class="cols-2">
+  {% call panel("My queue", "0 items") %}
+    {% call table(["Case", "Item", "Action needed", "Since (UTC)"]) %}
+      {{ empty_row(4, "Nothing assigned to you.") }}
+    {% endcall %}
+  {% endcall %}
+
+  {% call panel("Integrity status") %}
+  <dl class="kv">
+    <dt>Audit chain</dt><dd><span class="badge badge-neutral">No events yet</span></dd>
+    <dt>Last anchor</dt><dd><span class="badge badge-neutral">None</span></dd>
+    <dt>Working copies held</dt><dd>0</dd>
+    <dt>Security headers</dt><dd><span class="badge badge-ok">Active</span></dd>
+    <dt>Analysis mode</dt><dd>Local, deterministic — no AI</dd>
+  </dl>
+  {% endcall %}
+</div>
+
+{% call panel("Recent activity", "Hash-chained audit log") %}
+  {% call table(["Time (UTC)", "Actor", "Action", "Target", "Entry hash"]) %}
+    {{ empty_row(5, "No activity recorded yet.") }}
+  {% endcall %}
+{% endcall %}
+{% endblock %}

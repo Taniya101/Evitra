@@ -1,0 +1,32 @@
+{# Reusable building blocks for the forensic-suite UI. #}
+
+{% macro panel(title, meta='') -%}
+<section class="panel">
+  <header class="panel-head">
+    <h2>{{ title }}</h2>
+    {% if meta %}<span class="panel-meta">{{ meta }}</span>{% endif %}
+  </header>
+  <div class="panel-body">{{ caller() }}</div>
+</section>
+{%- endmacro %}
+
+{% macro empty(title, text, step='') -%}
+<div class="empty">
+  <p class="empty-title">{{ title }}</p>
+  <p class="empty-text">{{ text }}</p>
+  {% if step %}<span class="badge badge-step">Arrives in step {{ step }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro table(columns) -%}
+<div class="table-wrap">
+  <table class="grid-table">
+    <thead><tr>{% for c in columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+    <tbody>{{ caller() }}</tbody>
+  </table>
+</div>
+{%- endmacro %}
+
+{% macro empty_row(colspan, text) -%}
+<tr class="empty-row"><td colspan="{{ colspan }}">{{ text }}</td></tr>
+{%- endmacro %}
