@@ -178,3 +178,10 @@ def test_verify_audit_cli(app):
     record("test.event")
     result = app.test_cli_runner().invoke(args=["verify-audit"])
     assert result.exit_code == 0 and "OK" in result.output
+
+
+def test_seal_rejects_non_hex_input():
+    from app.seal import seal
+    assert str(seal('"><script>alert(1)</script>' + "a" * 40)) == ""
+    assert str(seal("not-a-hash")) == ""
+    assert "<svg" in str(seal("ab" * 32))
