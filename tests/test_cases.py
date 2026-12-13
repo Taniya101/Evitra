@@ -7,7 +7,7 @@ from app.audit import verify_chain
 from app.audit.models import AuditEvent
 from app.cases.models import Case
 from app.extensions import db
-from conftest import upload_evidence
+from conftest import upload_evidence, write_report
 
 NEW_CASE = {"title": "Phishing complaint – bank", "category": "financial_fraud", "priority": "routine",
             "external_ref": "FIR 123/2026", "description": "Examine the complainant's phone."}
@@ -136,6 +136,9 @@ def _run_to(c, users, case, target):
     for who, step, data in order:
         if _status(case) == target:
             return
+        if step == "submit_for_review" and not case.report:
+            assert write_report(c["examiner"], case.id).status_code == 302
+            db.session.refresh(case)
         _step(c[who], case, step, **data)
     assert _status(case) == target
 

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel, table, empty_row %}
+{% from "cases/_status.html" import status as status_badge with context %}
+{% block heading %}Reports{% endblock %}
+
+{% block content %}
+{% for key, title, empty in [('draft', 'Being written', 'No reports are being written.'), ('review', 'In peer review', 'Nothing is waiting for review.'), ('approved', 'Approved', 'No approved reports yet.')] %}
+  {% call panel(title, groups[key] | length ~ (' report' if groups[key] | length == 1 else ' reports')) %}
+    {% call table(["Case", "Title", "Status", "Latest version", "Examiner", "Reviewer"]) %}
+      {% for c in groups[key] %}
+        <tr>
+          <td class="mono nowrap"><a href="{{ url_for('reports.view', case_id=c.id) }}">{{ c.case_number }}</a></td>
+          <td>{{ c.title }}</td>
+          <td>{{ status_badge(c.status) }}</td>
+          <td class="mono">{% if c.report and c.report.latest %}v{{ c.report.latest.version }} <span class="hash-cell">{{ c.report.latest.sha256 | seal(12) }}</span>{% else %}<span class="muted">not started</span>{% endif %}</td>
+          <td>{{ c.assignee('examiner').name if c.assignee('examiner') else '—' }}</td>
+          <td>{{ c.assignee('reviewer').name if c.assignee('reviewer') else '—' }}</td>
+        </tr>
+      {% else %}
+        {{ empty_row(6, empty) }}
+      {% endfor %}
+    {% endcall %}
+  {% endcall %}
+{% endfor %}
+{% endblock %}

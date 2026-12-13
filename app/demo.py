@@ -245,6 +245,29 @@ def _step(case, user, name):
     audit.record("case.transition", f"case:{case.id}", actor=user, step=t.name, to=t.target)
 
 
+def _write_report(case, author, spec):
+    from .reports.models import Report, ReportRevision
+    from .reports.routes import _canonical, build_snapshot
+    notes = " ".join(text for _, text in spec.get("notes", []))
+    text = {"summary": f"Examination of {len(case.evidence)} item(s) for: {case.title}.",
+            "scope": "Working copies were verified against their acquisition hashes, then examined with the "
+                     "tools listed below inside EviTra's sandbox.",
+            "findings": notes or "See tool runs below.",
+            "conclusion": "Findings are consistent with the complaint. They show what the evidence contains; "
+                          "they do not by themselves identify who created it."}
+    report = Report(case_id=case.id)
+    db.session.add(report)
+    db.session.flush()
+    snapshot = _canonical(build_snapshot(case, text))
+    rev = ReportRevision(report_id=report.id, version=1, author_id=author.id, snapshot=snapshot,
+                         sha256=hashlib.sha256(snapshot.encode()).hexdigest())
+    db.session.add(rev)
+    db.session.commit()
+    db.session.refresh(case)
+    audit.record("report.revised", f"case:{case.id}", actor=author, version=1, sha256=rev.sha256)
+    return rev
+
+
 ORDER = ["submitted", "intake_verified", "assigned", "under_examination", "peer_review", "report_approved"]
 
 
@@ -320,6 +343,7 @@ def register_cli(app: Flask) -> None:
                     db.session.commit()
                     audit.record("note.added", f"case:{case.id}", actor=users[who], note=note.id)
             if target >= 4:
+                _write_report(case, examiner, spec)
                 _step(case, examiner, "submit_for_review")
                 for who, tools in spec.get("runs", []):
                     if who == "reviewer":
@@ -329,6 +353,10 @@ def register_cli(app: Flask) -> None:
                                 _run(ev, reviewer, tool, data)
             if target >= 5:
                 _step(case, reviewer, "approve_report")
+                case.report.approved_revision_id = case.report.latest.id
+                db.session.commit()
+                audit.record("report.approved", f"case:{case.id}", actor=reviewer, version=case.report.latest.version,
+                             sha256=case.report.latest.sha256)
             click.echo(f"  {case.case_number}  {workflow.STATES[case.status]:<20} {case.title}")
 
         click.echo("\nDemo accounts (all fictional). Add each 2FA key to an authenticator app:")

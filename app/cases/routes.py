@@ -166,7 +166,13 @@ def transition(case_id: int, name: str):
         return redirect(url_for("cases.detail", case_id=case.id))
     if t.name == "dispose":
         _crypto_shred(case)
+    approved = None
+    if t.name == "approve_report" and case.report is not None:
+        approved = case.report.latest
+        case.report.approved_revision_id = approved.id
     db.session.commit()
+    if approved is not None:
+        audit.record("report.approved", f"case:{case.id}", version=approved.version, sha256=approved.sha256)
     audit.record("case.transition", f"case:{case.id}", step=t.name, **{"from": before, "to": t.target},
                  reason=reason)
     flash(f"{case.case_number}: {workflow.STATES[t.target]}.", "success")

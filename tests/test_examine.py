@@ -14,7 +14,7 @@ from app.audit.models import AuditEvent
 from app.cases.models import Case
 from app.evidence.models import Evidence
 from app.extensions import db
-from conftest import upload_evidence
+from conftest import upload_evidence, write_report
 
 
 def _jpeg_with_gps() -> bytes:
@@ -88,6 +88,7 @@ def test_reviewer_reproduces_during_peer_review(lab):
     _run(c["examiner"], ev, "strings")
     assert _run(c["reviewer"], ev, "strings").status_code == 302
     assert AnalysisRun.query.count() == 1                     # not during examination
+    write_report(c["examiner"], case.id)
     c["examiner"].post(f"/cases/{case.id}/transition/submit_for_review")
     _run(c["reviewer"], ev, "strings")
     first, second = AnalysisRun.query.order_by(AnalysisRun.id).all()
