@@ -9,8 +9,8 @@ from .. import audit, crypto
 from ..extensions import db, limiter
 from ..timeutil import utcnow
 from . import sessions, totp
-from .forms import ChangePasswordForm, CodeForm, ConfirmForm, LoginForm, SetPasswordForm
-from .models import Invite, User, UserSession
+from .forms import ChangePasswordForm, CodeForm, ConfirmForm, LoginForm, NewPasswordForm, SetPasswordForm
+from .models import AccountRecovery, Invite, User, UserSession
 from .passwords import hash_password, needs_rehash, password_problems, verify_password
 
 bp = Blueprint("auth", __name__, url_prefix="/auth")
@@ -200,6 +200,45 @@ def accept_invite(token: str):
             return redirect(url_for("auth.login"))
 
     return render_template("auth/accept_invite.html", form=form, invite=invite)
+
+
+# ---------- account recovery (admin-issued link) ----------
+
+@bp.route("/recover/<token>", methods=["GET", "POST"])
+@limiter.limit("10 per minute")
+def recover(token: str):
+    rec = None
+    if len(token) <= 100:
+        rec = AccountRecovery.query.filter_by(token_hash=hashlib.sha256(token.encode()).hexdigest()).first()
+    if rec is None or not rec.is_usable or not rec.user.is_active:
+        return render_template("auth/invite_invalid.html", what="recovery link"), 404
+    if g.user is not None:
+        sessions.end()
+        db.session.commit()
+
+    user = rec.user
+    form = NewPasswordForm()
+    if form.validate_on_submit():
+        problems = password_problems(form.password.data, user.email, user.name)
+        if verify_password(user.password_hash, form.password.data):
+            problems.append("Choose a password you haven't used for this account.")
+        for p in problems:
+            flash(p, "error")
+        if not problems:
+            user.password_hash = hash_password(form.password.data)
+            user.totp_secret_enc = None          # old second factor is no longer trusted
+            user.totp_pending_enc = None
+            user.totp_last_step = None
+            user.failed_logins = 0
+            user.locked_until = None
+            rec.used_at = utcnow()
+            sessions.revoke_all(user)
+            db.session.commit()
+            audit.record("auth.recovery_completed", f"user:{user.id}", actor=user, recovery=rec.id)
+            flash("Password set. Sign in and set up two-factor authentication again.", "success")
+            return redirect(url_for("auth.login"))
+
+    return render_template("auth/recover.html", form=form, user=user)
 
 
 # ---------- own account ----------

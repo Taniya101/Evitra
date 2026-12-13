@@ -2,7 +2,7 @@
 import logging
 import os
 
-from flask import Flask
+from flask import Flask, Request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import CONFIGS, get_config, validate
@@ -11,8 +11,18 @@ from .extensions import csrf, db, limiter, migrate
 from .security import init_security
 
 
+class EviTraRequest(Request):
+    """Uploads are buffered in EphemeralFiles, so plaintext evidence is never
+    written to a temporary file on disk (see app/evidence/ephemeral.py)."""
+
+    def _get_file_stream(self, total_content_length, content_type, filename=None, content_length=None):
+        from .evidence.ephemeral import EphemeralFile
+        return EphemeralFile()
+
+
 def create_app(env: str | None = None) -> Flask:
     app = Flask(__name__)
+    app.request_class = EviTraRequest
     cfg = get_config(env)
     app.config.from_object(cfg)
     app.config["EVITRA_ENV"] = next(k for k, v in CONFIGS.items() if v is cfg)
@@ -47,7 +57,9 @@ def create_app(env: str | None = None) -> Flask:
         app.register_blueprint(blueprint)
 
     from .audit import details_items
+    from .audit.cli import register_cli as register_audit_cli
     app.add_template_filter(details_items, "details_items")
+    register_audit_cli(app)
 
     # Register every table with SQLAlchemy / migrations.
     from .audit import models as _audit_models  # noqa: F401

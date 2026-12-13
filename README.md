@@ -24,6 +24,7 @@ blockchain so anyone can verify them without trusting EviTra's server.
 | 2 | Authentication — invites, Argon2id, TOTP, roles | ✅ Done |
 | 3 | Cases, workflow, audit log | ✅ Done |
 | 4 | Evidence intake and encryption | ✅ Done |
+| 4.5 | Hardening — no plaintext temp files, account recovery, key rotation, ASVS mapping | ✅ Done |
 | 5 | Analysis tools (isolated worker) | ⏳ Next |
 | 6 | Reports, peer review, disposal | — |
 | 7 | Blockchain anchoring | — |
@@ -48,6 +49,13 @@ cp .env.example .env               # Windows: copy .env.example .env
 flask --app wsgi db upgrade        # create the database tables
 flask --app wsgi create-admin      # first lab admin (prompts for a password)
 flask --app wsgi run               # http://127.0.0.1:5000
+```
+
+Useful commands:
+
+```bash
+flask --app wsgi verify-audit      # re-verify the audit chain (exit code 1 if broken)
+flask --app wsgi rotate-keys       # re-encrypt secrets after changing DATA_ENCRYPTION_KEY
 ```
 
 Run the tests and security checks:

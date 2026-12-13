@@ -1,0 +1,18 @@
+{% extends "auth/_layout.html" %}
+{% from "auth/_field.html" import field %}
+{% block title %}Recover your account{% endblock %}
+{% block heading %}Recover your account{% endblock %}
+
+{% block content %}
+<dl class="kv form-note">
+  <dt>Account</dt><dd>{{ user.email }}</dd>
+</dl>
+<p class="muted small">Your lab admin issued this single-use link. After you set a new password you'll
+set up two-factor authentication again — your previous authenticator stops working.</p>
+<form method="post" class="form" novalidate>
+  {{ form.csrf_token }}
+  {{ field(form.password, autocomplete='new-password', autofocus=True) }}
+  {{ field(form.confirm, autocomplete='new-password') }}
+  <button class="btn btn-primary btn-block" type="submit">Set new password</button>
+</form>
+{% endblock %}

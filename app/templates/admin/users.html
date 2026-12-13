@@ -6,8 +6,14 @@
 {% block content %}
 {% if new_link %}
 <div class="notice notice-key">
+  {% if link_kind == 'recovery' %}
+  <p><strong>Recovery link for {{ link_user.name }}.</strong> Their sessions have ended. Verify their identity
+  (in person or by a known phone number) before sending this link. It works once, expires in
+  {{ config.RECOVERY_MINUTES }} minutes, forces 2FA to be set up again, and <strong>won't be shown again</strong>.</p>
+  {% else %}
   <p><strong>Invite created.</strong> Send this link to the user through a trusted channel.
   It works once, expires in {{ config.INVITE_HOURS }} hours, and <strong>won't be shown again</strong>.</p>
+  {% endif %}
   <p class="mono select-all">{{ new_link }}</p>
 </div>
 {% endif %}
@@ -59,10 +65,18 @@
         <td class="mono">{{ u.last_login_at.strftime('%Y-%m-%d %H:%M') if u.last_login_at else '—' }}</td>
         <td>
           {% if u.id != current_user.id %}
-          <form method="post" action="{{ url_for('admin.set_active', user_id=u.id, action='enable' if not u.is_active else 'disable') }}">
-            {{ confirm.csrf_token }}
-            <button class="btn btn-small" type="submit">{{ 'Enable' if not u.is_active else 'Disable' }}</button>
-          </form>
+          <div class="row-actions">
+            <form method="post" action="{{ url_for('admin.set_active', user_id=u.id, action='enable' if not u.is_active else 'disable') }}">
+              {{ confirm.csrf_token }}
+              <button class="btn btn-small" type="submit">{{ 'Enable' if not u.is_active else 'Disable' }}</button>
+            </form>
+            {% if u.is_active %}
+            <form method="post" action="{{ url_for('admin.create_recovery', user_id=u.id) }}">
+              {{ confirm.csrf_token }}
+              <button class="btn btn-small" type="submit" title="Forgotten password or lost 2FA device">Recovery link</button>
+            </form>
+            {% endif %}
+          </div>
           {% endif %}
         </td>
       </tr>

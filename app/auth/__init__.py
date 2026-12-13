@@ -12,6 +12,7 @@ PUBLIC_ENDPOINTS = {
     "main.verify",
     "auth.login",
     "auth.accept_invite",
+    "auth.recover",
 }
 
 # Reachable after the password step but before 2FA is complete.

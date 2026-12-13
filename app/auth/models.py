@@ -79,3 +79,25 @@ class UserSession(db.Model):
     revoked_at = db.Column(db.DateTime)
 
     user = db.relationship("User")
+
+
+class AccountRecovery(db.Model):
+    """Admin-issued, single-use link for a user who forgot their password or
+    lost their 2FA device. Using it sets a new password AND forces 2FA to be
+    set up again, so a recovery never silently keeps an old second factor."""
+    __tablename__ = "account_recoveries"
+
+    id = db.Column(db.Integer, primary_key=True)
+    token_hash = db.Column(db.String(64), unique=True, nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    created_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    used_at = db.Column(db.DateTime)
+    revoked_at = db.Column(db.DateTime)
+
+    user = db.relationship("User", foreign_keys=[user_id])
+
+    @property
+    def is_usable(self) -> bool:
+        return self.used_at is None and self.revoked_at is None and self.expires_at > utcnow()

@@ -12,11 +12,13 @@ file — backups, SSD remnants — permanently unreadable (crypto-shredding).
 """
 import hashlib
 import os
+import io
 import secrets
-import tempfile
 from dataclasses import dataclass
 
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+from .ephemeral import EphemeralFile
 
 CHUNK = 1024 * 1024
 NONCE_BYTES = 12
@@ -77,8 +79,8 @@ def store_encrypted(stream, directory: str) -> StoredFile:
 
 
 def decrypt_verified(directory: str, stored_name: str, key: bytes, expected_sha256: str):
-    """Decrypt into a temporary file and check it against the recorded SHA-256
-    before anything is released. Returns an open file positioned at the start."""
+    """Decrypt into an EphemeralFile (never plaintext on disk) and check it against
+    the recorded SHA-256 before anything is released. Returns a readable file at the start."""
     path = _path(directory, stored_name)
     with open(path, "rb") as f:
         f.seek(0, os.SEEK_END)
@@ -91,7 +93,7 @@ def decrypt_verified(directory: str, stored_name: str, key: bytes, expected_sha2
         nonce = f.read(NONCE_BYTES)
         decryptor = Cipher(algorithms.AES(key), modes.GCM(nonce, tag)).decryptor()
         remaining = total - NONCE_BYTES - TAG_BYTES
-        out = tempfile.TemporaryFile()
+        out = EphemeralFile()
         digest = hashlib.sha256()
         try:
             while remaining > 0:
@@ -108,7 +110,7 @@ def decrypt_verified(directory: str, stored_name: str, key: bytes, expected_sha2
         out.close()
         raise IntegrityError("Decrypted file does not match its recorded SHA-256.")
     out.seek(0)
-    return out
+    return io.BufferedReader(out, buffer_size=CHUNK)
 
 
 def remove(directory: str, stored_name: str) -> None:

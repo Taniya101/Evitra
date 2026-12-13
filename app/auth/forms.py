@@ -39,3 +39,9 @@ class ChangePasswordForm(FlaskForm):
 
 class ConfirmForm(FlaskForm):
     """Empty form used only to carry a CSRF token on POST buttons."""
+
+
+class NewPasswordForm(FlaskForm):
+    password = PasswordField("New password", validators=[DataRequired(), Length(max=MAX_LENGTH)])
+    confirm = PasswordField("Confirm new password", validators=[
+        DataRequired(), EqualTo("password", message="Passwords do not match.")])

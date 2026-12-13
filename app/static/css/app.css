@@ -339,3 +339,4 @@ textarea.input { min-height: 70px; resize: vertical; }
 .badge-bad { color: var(--bad); }
 input[type=file].input { padding: 4px; }
 .ev-desc { min-width: 220px; }
+.row-actions { display: flex; gap: 6px; }

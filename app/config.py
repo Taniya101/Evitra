@@ -34,9 +34,12 @@ class Config:
     # --- Authentication ---
     # 32-byte key (64 hex chars) that encrypts sensitive fields such as 2FA secrets.
     DATA_ENCRYPTION_KEY = os.environ.get("DATA_ENCRYPTION_KEY")
+    # Previous keys, comma-separated — only needed while rotating (see app/crypto.py).
+    DATA_ENCRYPTION_KEYS_OLD = os.environ.get("DATA_ENCRYPTION_KEYS_OLD", "")
     LOGIN_MAX_FAILURES = int(os.environ.get("LOGIN_MAX_FAILURES", "5"))
     LOCKOUT_MINUTES = int(os.environ.get("LOCKOUT_MINUTES", "15"))
     INVITE_HOURS = int(os.environ.get("INVITE_HOURS", "24"))
+    RECOVERY_MINUTES = int(os.environ.get("RECOVERY_MINUTES", "60"))
     TOTP_ISSUER = os.environ.get("TOTP_ISSUER", "EviTra")
 
     # --- CSRF ---
@@ -106,12 +109,22 @@ def validate(app) -> None:
         valid_dek = len(bytes.fromhex(dek)) == 32
     except ValueError:
         valid_dek = False
+    for old in filter(None, (k.strip() for k in (app.config.get("DATA_ENCRYPTION_KEYS_OLD") or "").split(","))):
+        try:
+            valid_dek = valid_dek and len(bytes.fromhex(old)) == 32
+        except ValueError:
+            valid_dek = False
     if not valid_dek:
         raise RuntimeError(
-            "DATA_ENCRYPTION_KEY must be 64 hex characters. Generate one with: "
+            "DATA_ENCRYPTION_KEY (and any DATA_ENCRYPTION_KEYS_OLD) must be 64 hex characters. Generate one with: "
             'python -c "import secrets; print(secrets.token_hex(32))"'
         )
 
     if not app.config.get("DEBUG") and not app.config.get("TESTING"):
         if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
             raise RuntimeError("Production requires PostgreSQL (set DATABASE_URL).")
+        if app.config.get("RATELIMIT_STORAGE_URI", "").startswith("memory://"):
+            # Account lockouts live in the database and survive restarts; only the
+            # per-IP request limits would reset. Shared storage keeps those too.
+            app.logger.warning("RATELIMIT_STORAGE_URI is memory:// — per-IP rate limits reset on restart "
+                               "and aren't shared between workers. Use redis:// in production.")
