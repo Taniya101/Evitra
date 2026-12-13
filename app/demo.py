@@ -70,6 +70,7 @@ CHAT_EXPORT = """WhatsApp Chat with +91 98480 12345 (exported)
 28/11/2026, 20:43 - Unknown: send 15000 to quickpay.helpdesk@oksbi within 1 hour
 28/11/2026, 20:47 - Unknown: or bitcoin bc1q9vza2e8x573nczrlzms0wvx3gsqjx7vavgkx0l
 28/11/2026, 20:52 - Unknown: proof here https://drive-share.example/v/8f2k1
+28/11/2026, 20:58 - Unknown: or call my agent 7032119876
 28/11/2026, 21:03 - Unknown: last warning. contact backup id mr.recovery@ybl
 """.encode()
 

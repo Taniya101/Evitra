@@ -62,6 +62,7 @@ sandbox, and every step is in the audit chain. The command prints each demo acco
 | 5 | Sandboxed analysis tools, reproduction, examiner notes | ✅ Done |
 | 5.5 | Visual identity, logo, hash fingerprint seals, demo data | ✅ Done |
 | 5.6 | Five more tools (hex, email, PDF, archive, SQLite), button system, confirmations, crypto-shredding at disposal | ✅ Done |
+| 5.7 | Cross-case indicator search | ✅ Done |
 | 6 | Reports, Section 63 data, PDF export | ⏳ Next |
 | 7 | Blockchain anchoring | — |
 | 8 | Receipts and public Verify page | — |
@@ -149,6 +150,13 @@ proves every one is contained, even with the innermost layer switched off.
 
 Every run records tool version, settings, input hash and output hash, so a reviewer can re-run it and
 EviTra shows **"Reproduced"** when the result is identical. Examiner notes are append-only.
+
+## Cross-case search
+
+Type a UPI ID, phone number, IP, URL, email or hash in the top bar. EviTra searches evidence hashes,
+every tool finding and examiner notes — **only in cases you're allowed to see** — and warns when the same
+indicator appears in more than one case, so linked complaints can be investigated together. Every search
+is recorded in the audit log.
 
 ## Security checks on every push
 

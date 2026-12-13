@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel, table, empty_row %}
+{% from "_icons.html" import icon %}
+{% from "cases/_status.html" import status as status_badge with context %}
+{% block title %}Search{% endblock %}
+{% block heading %}Search across cases{% endblock %}
+
+{% block content %}
+<form method="get" class="search-hero" role="search">
+  <label class="sr-only" for="q">Indicator, hash, case number or text</label>
+  <input class="input input-hero" id="q" type="search" name="q" value="{{ q }}" minlength="{{ min_length }}"
+         placeholder="UPI ID, phone number, IP, URL, email, hash or case number" autofocus>
+  <button class="btn btn-primary" type="submit">{{ icon('search') }}Search</button>
+</form>
+<p class="muted small">Searches evidence hashes, every tool finding and examiner notes — only in cases you're allowed to see. Searches are recorded in the audit log.</p>
+
+{% if q and q | length < min_length %}
+  <p class="muted">Type at least {{ min_length }} characters.</p>
+{% elif q %}
+  {% if linked | length > 1 %}
+  <div class="result result-warn">
+    <p class="result-title">“{{ q }}” appears in {{ linked | length }} cases</p>
+    <p class="small">The same indicator in separate cases may mean they're connected. Review them together.</p>
+    <div class="chips">{% for c in linked %}<a class="chip" href="{{ url_for('cases.detail', case_id=c.id) }}">{{ c.case_number }} · {{ c.title }}</a>{% endfor %}</div>
+  </div>
+  {% endif %}
+
+  {% if results.cases %}
+  {% call panel("Cases", results.cases | length ~ " found") %}
+    {% call table(["Case", "Title", "Status"]) %}
+      {% for c in results.cases %}<tr><td class="mono"><a href="{{ url_for('cases.detail', case_id=c.id) }}">{{ c.case_number }}</a></td><td>{{ c.title }}</td><td>{{ status_badge(c.status) }}</td></tr>{% endfor %}
+    {% endcall %}
+  {% endcall %}
+  {% endif %}
+
+  {% if results.evidence %}
+  {% call panel("Evidence with this hash", results.evidence | length ~ " items") %}
+    {% call table(["Item", "Description", "SHA-256"]) %}
+      {% for e in results.evidence %}<tr><td class="mono nowrap"><a href="{{ url_for('cases.detail', case_id=e.case_id) }}">{{ e.label }}</a></td><td>{{ e.description }}</td>
+        <td class="mono small"><span class="hash-cell">{{ e.sha256 | seal(14) }}{{ e.sha256[:24] }}…</span></td></tr>{% endfor %}
+    {% endcall %}
+  {% endcall %}
+  {% endif %}
+
+  {% call panel("Tool findings", results.findings | length ~ " matches") %}
+    {% call table(["Case", "Evidence", "Tool", "Context"]) %}
+      {% for f in results.findings %}
+        <tr><td class="mono nowrap"><a href="{{ url_for('cases.detail', case_id=f.run.evidence.case_id) }}">{{ f.run.evidence.case.case_number }}</a></td>
+          <td>{{ f.run.evidence.description }}</td>
+          <td class="nowrap"><a href="{{ url_for('examine.item', evidence_id=f.run.evidence_id, run=f.run.id) }}">{{ f.tool }}</a></td>
+          <td class="small context">{% for m in f.matches %}<span class="detail-pair">{{ m }}</span>{% endfor %}</td></tr>
+      {% else %}{{ empty_row(4, "No tool output contains this text.") }}{% endfor %}
+    {% endcall %}
+  {% endcall %}
+
+  {% if results.notes %}
+  {% call panel("Examiner notes", results.notes | length ~ " matches") %}
+    {% call table(["Case", "Author", "Note"]) %}
+      {% for n in results.notes %}<tr><td class="mono nowrap"><a href="{{ url_for('cases.detail', case_id=n.evidence.case_id) }}">{{ n.evidence.case.case_number }}</a></td><td class="nowrap">{{ n.author.name }}</td><td class="small">{{ n.body }}</td></tr>{% endfor %}
+    {% endcall %}
+  {% endcall %}
+  {% endif %}
+{% endif %}
+{% endblock %}

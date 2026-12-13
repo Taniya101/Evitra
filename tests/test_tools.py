@@ -85,3 +85,10 @@ def test_sqlite_cannot_write_or_attach():
     c.commit()
     out = run("sqlite", c.serialize())
     assert out["tables"][0]["name"] == "t"      # read path works; the sandbox blocks new connections
+
+
+def test_upi_detector_ignores_email_domains():
+    out = run("strings", b"pay fraud.pay@okaxis now; mail noreply@sbi-kyc-update.example; help@ybl.")
+    upi = [i["value"] for i in out["iocs"]["upi_id"]]
+    assert "fraud.pay@okaxis" in upi and "help@ybl" in upi       # sentence-ending full stop still matches
+    assert not any(v.startswith("noreply@sbi") for v in upi)
