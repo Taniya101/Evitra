@@ -11,6 +11,8 @@ def test_seed_demo_fills_empty_database(app):
     assert User.query.count() == 7
     statuses = {c.status for c in Case.query}
     assert {"submitted", "assigned", "under_examination", "peer_review", "report_approved"} <= statuses
+    tools = {r.tool for r in AnalysisRun.query}
+    assert {"email", "sqlite", "pdf", "archive", "hex", "metadata", "ela", "yara"} <= tools
     assert AnalysisRun.query.filter_by(status="ok").count() >= 8
     reproduced = [r for r in AnalysisRun.query if r.run_by_role == "reviewer"]
     assert reproduced

@@ -1,0 +1,12 @@
+{% if not output.is_sqlite %}<p class="muted">{{ output.note }}</p>{% else %}
+<p class="muted small">{{ output.table_count }} tables. Opened read-only in memory inside the sandbox.{% if output.recognised %} Recognised as <strong>{{ output.recognised }}</strong>.{% endif %}</p>
+{% if output.messages %}
+<table class="grid-table compact"><thead><tr><th>Time (UTC)</th><th>Party</th><th>Direction</th><th>Message</th></tr></thead><tbody>
+{% for m in output.messages %}<tr><td class="mono small nowrap">{{ m.time }}</td><td class="mono small">{{ m.party }}</td><td class="small">{{ m.direction }}</td><td class="small prewrap">{{ m.text }}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
+<details class="strings-box"><summary>Tables</summary>
+<table class="grid-table compact"><thead><tr><th>Table</th><th>Rows</th><th>Columns</th></tr></thead><tbody>
+{% for t in output.tables %}<tr><td class="mono small">{{ t.name }}</td><td class="mono small">{{ t.rows }}</td><td class="small">{{ t.columns | join(', ') }}</td></tr>{% endfor %}
+</tbody></table></details>
+{% endif %}

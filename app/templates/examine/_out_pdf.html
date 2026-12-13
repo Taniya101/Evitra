@@ -1,0 +1,14 @@
+{% if not output.is_pdf %}<p class="muted">{{ output.note }}</p>{% else %}
+<div class="result {{ 'result-bad' if output.risk == 'high' else 'result-warn' if output.risk == 'medium' else 'result-ok' }}">
+  <p class="result-title">{{ {'high': 'High risk', 'medium': 'Needs a closer look', 'low': 'No active content found'}[output.risk] }}</p>
+  <p class="small">PDF {{ output.version }} ·
+  {% if output.risky %}contains {{ output.risky.keys() | join(', ') }}{% else %}no JavaScript, auto-open, launch or embedded-file features{% endif %}
+  {% if output.obfuscated_names %} · {{ output.obfuscated_names }} disguised name{{ 's' if output.obfuscated_names != 1 }} (#-encoded){% endif %}
+  {% if output.incremental_updates %} · edited {{ output.incremental_updates }} time{{ 's' if output.incremental_updates != 1 }} after creation (incremental updates){% endif %}</p>
+</div>
+<table class="grid-table compact"><thead><tr><th>Feature</th><th>Count</th><th>Why it matters</th></tr></thead><tbody>
+{% set why = {'/JS': 'JavaScript code', '/JavaScript': 'JavaScript code', '/OpenAction': 'Runs something when the file opens', '/AA': 'Automatic actions on events', '/Launch': 'Can start a program', '/EmbeddedFile': 'Carries another file inside', '/RichMedia': 'Flash / media content', '/XFA': 'XML forms, often abused', '/AcroForm': 'Interactive form', '/URI': 'Web links', '/SubmitForm': 'Sends data out', '/ObjStm': 'Object streams can hide content', '/Encrypt': 'Encrypted document', '/Page': 'Pages'} %}
+{% for k, v in output.keywords.items() %}<tr class="{{ 'row-flag' if k in output.risky }}"><td class="mono">{{ k }}</td><td class="mono">{{ v }}</td><td class="small">{{ why[k] }}</td></tr>{% endfor %}
+</tbody></table>
+{% if output.uris %}<p class="side-group">Linked URLs</p><ul class="plain-list mono small">{% for u in output.uris %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
+{% endif %}
