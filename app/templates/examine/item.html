@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% from "_macros.html" import panel, table, empty_row %}
 {% block title %}{{ ev.label }}{% endblock %}
 {% block heading %}<span class="mono">{{ ev.label }}</span> · {{ ev.description }}{% endblock %}
@@ -18,14 +19,15 @@
     <header class="pane-head">Tools</header>
     <div class="tool-list">
       {% for name, tool in tools.items() %}
-        <form method="post" action="{{ url_for('examine.run', evidence_id=ev.id, tool=name) }}" class="tool-form">
+        <form method="post" action="{{ url_for('examine.run', evidence_id=ev.id, tool=name) }}" class="tool-form" data-pending="Running…">
           {{ confirm.csrf_token }}
           <div class="tool-row">
             <span class="tool-name">{{ tool.label }}</span>
             {% for p, (low, high, default) in tool_params.get(name, {}).items() %}
               <input class="input input-tiny" type="number" name="{{ p }}" min="{{ low }}" max="{{ high }}" value="{{ default }}" title="{{ p | replace('_', ' ') }}">
             {% endfor %}
-            <button class="btn btn-small {{ 'btn-primary' if can_run }}" type="submit" {{ 'disabled' if not can_run }}>Run</button>
+            <button class="btn btn-small" type="submit" {{ 'disabled' if not can_run }}
+                    aria-label="Run {{ tool.label }}">{{ icon('play') }}Run</button>
           </div>
           <p class="muted small">{{ tool.description }}</p>
         </form>
@@ -48,7 +50,7 @@
       <form method="post" action="{{ url_for('examine.add_note', evidence_id=ev.id) }}" class="form">
         {{ confirm.csrf_token }}
         <textarea class="input" name="body" rows="3" maxlength="5000" placeholder="What you did, saw and concluded — written as you go."></textarea>
-        <div><button class="btn btn-small" type="submit">Add note</button></div>
+        <div><button class="btn btn-small" type="submit">{{ icon('note') }}Add note</button></div>
         <p class="muted small">Append-only: notes can't be edited or deleted.</p>
       </form>
       {% endif %}

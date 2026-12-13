@@ -1,37 +1,60 @@
 {% extends "base.html" %}
 {% from "_macros.html" import panel, table, empty_row %}
+{% from "_icons.html" import icon %}
 {% from "cases/_status.html" import status as status_badge with context %}
 {% block heading %}Cases{% endblock %}
 
 {% block actions %}
-  <form method="get" class="filter-form">
+  <form method="get" class="filter-form" role="search">
     {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
     {% if scope %}<input type="hidden" name="scope" value="{{ scope }}">{% endif %}
-    <input class="input input-search" type="search" name="q" value="{{ search }}" placeholder="Case no. or title">
-    <button class="btn" type="submit">Search</button>
+    <label class="sr-only" for="case-search">Search cases</label>
+    <input class="input input-search" id="case-search" type="search" name="q" value="{{ search }}" placeholder="Case number or title">
+    <button class="btn" type="submit">{{ icon('search') }}Search</button>
   </form>
   {% if current_user.can('evidence:submit') or current_user.can('cases:manage') %}
-    <a class="btn btn-primary" href="{{ url_for('cases.new_case') }}">New case</a>
+    <a class="btn btn-primary" href="{{ url_for('cases.new_case') }}">{{ icon('plus') }}New case</a>
   {% endif %}
 {% endblock %}
 
 {% block content %}
-{% call panel(states[status] if status else ('My cases' if scope == 'mine' else 'All cases visible to you'), cases | length ~ " cases") %}
-  {% call table(["Case no.", "Title", "Category", "Priority", "Status", "Examiner", "Reviewer", "Updated (UTC)"]) %}
+<nav class="chips" aria-label="Filter by status">
+  <a class="chip {{ 'active' if not status and scope != 'mine' }}" href="{{ url_for('cases.list_cases') }}">All <span class="count">{{ total }}</span></a>
+  <a class="chip {{ 'active' if scope == 'mine' }}" href="{{ url_for('cases.list_cases', scope='mine') }}">Mine</a>
+  {% for key, label in states.items() if counts.get(key) %}
+    <a class="chip {{ 'active' if status == key }}" href="{{ url_for('cases.list_cases', status=key) }}">{{ label }} <span class="count">{{ counts[key] }}</span></a>
+  {% endfor %}
+</nav>
+
+{% call panel(states[status] if status else ('My cases' if scope == 'mine' else 'All cases you can see'), cases | length ~ (" case" if cases | length == 1 else " cases")) %}
+  {% if cases %}
+  {% call table(["Case", "Title", "Category", "Priority", "Status", "Evidence", "Examiner", "Updated (UTC)"]) %}
     {% for c in cases %}
       <tr>
         <td class="mono nowrap"><a href="{{ url_for('cases.detail', case_id=c.id) }}">{{ c.case_number }}</a></td>
-        <td>{{ c.title }}</td>
+        <td><a class="row-link" href="{{ url_for('cases.detail', case_id=c.id) }}">{{ c.title }}</a></td>
         <td>{{ c.category_label }}</td>
         <td class="{{ 'prio-urgent' if c.priority == 'urgent' }}">{{ c.priority_label }}</td>
         <td>{{ status_badge(c.status) }}</td>
+        <td class="mono">{{ c.evidence | length }}</td>
         <td>{{ c.assignee('examiner').name if c.assignee('examiner') else '—' }}</td>
-        <td>{{ c.assignee('reviewer').name if c.assignee('reviewer') else '—' }}</td>
         <td class="mono nowrap">{{ c.updated_at.strftime('%Y-%m-%d %H:%M') }}</td>
       </tr>
-    {% else %}
-      {{ empty_row(8, "No cases to show.") }}
     {% endfor %}
   {% endcall %}
+  {% else %}
+    <div class="empty-cta">
+      {{ icon('cases') }}
+      {% if search or status or scope %}
+        <p>No cases match this filter.</p>
+        <a class="btn" href="{{ url_for('cases.list_cases') }}">Show all cases</a>
+      {% elif current_user.can('evidence:submit') or current_user.can('cases:manage') %}
+        <p>No cases yet. Create one to start receiving evidence.</p>
+        <a class="btn btn-primary" href="{{ url_for('cases.new_case') }}">{{ icon('plus') }}New case</a>
+      {% else %}
+        <p>No cases are assigned to you yet. They appear here when the evidence custodian assigns you.</p>
+      {% endif %}
+    </div>
+  {% endif %}
 {% endcall %}
 {% endblock %}

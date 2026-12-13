@@ -53,6 +53,5 @@
 
   algo.addEventListener("change", compare);
   acq.addEventListener("input", compare);
-  form.addEventListener("submit", () => { button.disabled = true; button.textContent = "Uploading and verifying…"; });
   button.disabled = true;
 })();

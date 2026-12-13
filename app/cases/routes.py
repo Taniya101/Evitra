@@ -41,7 +41,10 @@ def list_cases():
         like = f"%{search}%"          # bound parameter, not string-built SQL
         q = q.filter(db.or_(Case.case_number.ilike(like), Case.title.ilike(like)))
     cases = q.order_by(Case.updated_at.desc()).limit(500).all()
-    return _render("cases/list.html", cases=cases, status=status, scope=scope, search=search)
+    counts = dict(visible_cases(g.user).with_entities(Case.status, db.func.count(Case.id))
+                  .group_by(Case.status).all())
+    return _render("cases/list.html", cases=cases, status=status, scope=scope, search=search, counts=counts,
+                   total=sum(counts.values()))
 
 
 # ---------- create ----------
@@ -96,7 +99,8 @@ def detail(case_id: int):
     from ..evidence.routes import can_download, can_submit
     return _render("cases/detail.html", case=case, timeline=timeline,
                    can_submit=can_submit(g.user, case), can_download=lambda ev: can_download(g.user, ev),
-                   actions=workflow.available(g.user, case), transition_form=TransitionForm(),
+                   actions=[(t, workflow.blocked_reason(t, case)) for t in workflow.available(g.user, case)],
+                   transition_form=TransitionForm(),
                    assign_form=_assign_form(case), state_index=workflow.state_index(case.status))
 
 
@@ -149,6 +153,10 @@ def transition(case_id: int, name: str):
         abort(400)
     before = case.status
     reason = (form.reason.data or "").strip()
+    step = workflow.BY_NAME.get(name)
+    if step is not None and step.confirm and request.form.get("confirmed") != "yes":
+        flash(f"Tick the confirmation box to {step.label.lower()}.", "error")
+        return redirect(url_for("cases.detail", case_id=case.id))
     try:
         t = workflow.apply(g.user, case, name, reason)
     except workflow.WorkflowError as err:
@@ -156,8 +164,35 @@ def transition(case_id: int, name: str):
         audit.record("case.transition_denied", f"case:{case.id}", step=name[:40], reason=str(err))
         flash(str(err), "error")
         return redirect(url_for("cases.detail", case_id=case.id))
+    if t.name == "dispose":
+        _crypto_shred(case)
     db.session.commit()
     audit.record("case.transition", f"case:{case.id}", step=t.name, **{"from": before, "to": t.target},
                  reason=reason)
     flash(f"{case.case_number}: {workflow.STATES[t.target]}.", "success")
     return redirect(url_for("cases.detail", case_id=case.id))
+
+
+def _crypto_shred(case: Case) -> None:
+    """Dispose of every working copy in the case (design doc §5, step 6).
+
+    The wrapped per-file key is erased from the database and the encrypted file
+    is deleted. Without the key, any copy that survives elsewhere — a backup, a
+    disk snapshot, SSD remnants — is unreadable. Hashes and analysis results stay,
+    so the record of what was examined remains verifiable.
+    """
+    from flask import current_app
+
+    from ..evidence import storage
+    now = utcnow()
+    for ev in case.evidence:
+        if ev.status == "disposed":
+            continue
+        if ev.stored_name:
+            storage.remove(current_app.config["EVIDENCE_DIR"], ev.stored_name)
+        ev.key_wrapped = None
+        ev.stored_name = None
+        ev.status = "disposed"
+        ev.disposed_at = now
+        audit.record("evidence.crypto_shredded", f"case:{case.id}", evidence=f"evidence:{ev.id}",
+                     sha256=ev.sha256)
