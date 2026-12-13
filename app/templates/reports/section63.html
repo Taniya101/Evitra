@@ -1,0 +1,39 @@
+{% extends "reports/_print_base.html" %}
+{% block title %}{{ case.case_number }} — Section 63 certificate data{% endblock %}
+{% block body %}
+<header class="doc-head">
+  <div class="brand"><img src="{{ url_for('static', filename='img/logo-mark.svg') }}" alt="" width="28" height="28"> EviTra</div>
+  <div class="doc-meta"><p>Prepared {{ printed_at }} UTC</p></div>
+</header>
+<h1>Data for the Section 63 certificate</h1>
+<p class="lead">Bharatiya Sakshya Adhiniyam, 2023 — Section 63(4) and Schedule. This sheet collects the details of each
+electronic record, including its hash values, for <strong>Part A</strong> (the party producing the record) and
+<strong>Part B</strong> (the expert). <strong>It is not a certificate.</strong> The expert must verify these values
+independently and complete and sign the prescribed form.</p>
+<table class="facts">
+  <tr><th>Case</th><td>{{ case.case_number }} — {{ case.title }}</td></tr>
+  <tr><th>Reference</th><td>{{ case.external_ref or '—' }}</td></tr>
+  <tr><th>Examiner (expert)</th><td>{{ examiner.name if examiner else '—' }}</td></tr>
+</table>
+{% for e in case.evidence %}
+<h2>Electronic record {{ e.label }}</h2>
+<table class="facts">
+  <tr><th>Description</th><td>{{ e.description }}</td></tr>
+  <tr><th>File name</th><td>{{ e.original_filename }}</td></tr>
+  <tr><th>Size</th><td>{{ e.size_bytes }} bytes</td></tr>
+  <tr><th>Type (by signature)</th><td>{{ e.file_signature }}</td></tr>
+  <tr><th>Acquired with</th><td>{{ e.imaging_tool }}, {{ e.acquired_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC</td></tr>
+  <tr><th>MD5</th><td class="mono">{{ e.md5 }}</td></tr>
+  <tr><th>SHA-1</th><td class="mono">{{ e.sha1 }}</td></tr>
+  <tr><th>SHA-256</th><td class="mono">{{ e.sha256 }}</td></tr>
+  <tr><th>Acquisition hash check</th><td>{{ e.acquisition_label }} from the imaging log matched the received file</td></tr>
+  <tr><th>Current status</th><td>{{ e.status_label }}</td></tr>
+</table>
+{% endfor %}
+<h2>Custody events</h2>
+<table class="grid">
+  <thead><tr><th>#</th><th>Time (UTC)</th><th>Who</th><th>Event</th></tr></thead>
+  <tbody>{% for ev in custody %}<tr><td>{{ ev.id }}</td><td class="mono">{{ ev.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td>{{ ev.actor_label }}</td><td class="mono">{{ ev.action }}</td></tr>{% endfor %}</tbody>
+</table>
+<p class="foot">Custody events come from EviTra's hash-chained, append-only audit log.</p>
+{% endblock %}

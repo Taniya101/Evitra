@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel, table, empty_row %}
+{% from "_icons.html" import icon %}
+{% block title %}Report · {{ case.case_number }}{% endblock %}
+{% block heading %}Report · <span class="mono">{{ case.case_number }}</span>{% endblock %}
+
+{% block actions %}
+  {% if rev %}
+    <a class="btn" href="{{ url_for('reports.section63', case_id=case.id) }}">{{ icon('fingerprint') }}Section 63 data</a>
+    <a class="btn" href="{{ url_for('reports.printable', case_id=case.id) }}" target="_blank" rel="noopener">{{ icon('download') }}Print or save as PDF</a>
+  {% endif %}
+  {% if can_edit %}
+    <a class="btn btn-primary" href="{{ url_for('reports.edit', case_id=case.id) }}">{{ icon('note') }}{{ 'Edit report' if rev else 'Write report' }}</a>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+{% if not rev %}
+  <div class="empty-cta">{{ icon('review') }}
+    <p>No report has been written for this case yet.{% if can_edit %} Write it as you examine — each save is kept as a new version.{% endif %}</p>
+  </div>
+{% else %}
+  {% if report.approved_revision_id == rev.id %}
+    <div class="result result-ok"><p class="result-title">Approved — version {{ rev.version }}</p>
+      <p class="small">Locked at approval. Its hash below is recorded in the audit log and will be anchored on-chain in step 7.</p></div>
+  {% elif case.status == 'peer_review' %}
+    <div class="result result-warn"><p class="result-title">In peer review</p><p class="small">The reviewer is checking this version.</p></div>
+  {% endif %}
+
+  <div class="cols-3-1">
+    <article class="panel report-body">
+      <div class="panel-body">
+        {% for key, label, _ in sections %}
+          {% if snap.text[key] %}<h3>{{ label }}</h3><p class="prewrap">{{ snap.text[key] }}</p>{% endif %}
+        {% endfor %}
+      </div>
+    </article>
+    <div class="stack">
+      {% call panel("This version") %}
+      <dl class="kv kv-compact">
+        <dt>Version</dt><dd>{{ rev.version }} of {{ report.revisions | length }}</dd>
+        <dt>Saved by</dt><dd>{{ rev.author.name }}</dd>
+        <dt>Saved (UTC)</dt><dd class="mono small">{{ rev.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</dd>
+        <dt>SHA-256</dt><dd class="mono small hash-full">{{ rev.sha256 | seal(14) }}{{ rev.sha256 }}</dd>
+      </dl>
+      {% endcall %}
+      {% if report.revisions | length > 1 %}
+      {% call panel("All versions") %}
+        <ul class="plain-list small">{% for r in report.revisions | reverse %}
+          <li><a href="{{ url_for('reports.view', case_id=case.id, v=r.version) }}">v{{ r.version }}</a> · {{ r.created_at.strftime('%Y-%m-%d %H:%M') }} · {{ r.author.name }}{% if report.approved_revision_id == r.id %} · <span class="badge badge-ok">approved</span>{% endif %}</li>
+        {% endfor %}</ul>
+      {% endcall %}
+      {% endif %}
+    </div>
+  </div>
+
+  {% call panel("Evidence examined", snap.evidence | length ~ " items · frozen in this version") %}
+    {% call table(["Item", "Description", "SHA-256", "Acquisition"]) %}
+      {% for e in snap.evidence %}<tr><td class="mono nowrap">{{ e.item }}</td><td>{{ e.description }}<br><span class="muted small">{{ e.filename }} · {{ e.size | filesizeformat }}</span></td>
+        <td class="mono small"><span class="hash-cell">{{ e.sha256 | seal(12) }}{{ e.sha256[:24] }}…</span></td><td class="small">{{ e.acquisition }} · {{ e.imaging_tool }}</td></tr>
+      {% else %}{{ empty_row(4, "No evidence.") }}{% endfor %}
+    {% endcall %}
+  {% endcall %}
+
+  {% call panel("Tool runs relied on", snap.runs | length ~ " runs") %}
+    {% call table(["Run", "Item", "Tool", "Version", "By", "Output SHA-256"]) %}
+      {% for r in snap.runs %}<tr><td class="mono">#{{ r.run }}</td><td class="mono small">{{ r.item }}</td><td>{{ r.tool }}</td><td class="mono small">{{ r.version }}</td><td class="small">{{ r.by }} ({{ r.role }})</td>
+        <td class="mono small"><span class="hash-cell">{{ r.output_sha256 | seal(12) }}{{ r.output_sha256[:16] }}…</span></td></tr>
+      {% else %}{{ empty_row(6, "No successful tool runs.") }}{% endfor %}
+    {% endcall %}
+  {% endcall %}
+{% endif %}
+{% endblock %}

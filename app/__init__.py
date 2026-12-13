@@ -56,8 +56,9 @@ def create_app(env: str | None = None) -> Flask:
     from .cases.routes import bp as cases_bp
     from .evidence.routes import bp as evidence_bp
     from .main import bp as main_bp
+    from .reports.routes import bp as reports_bp
     from .search import bp as search_bp
-    for blueprint in (main_bp, admin_bp, cases_bp, audit_bp, evidence_bp, examine_bp, search_bp):
+    for blueprint in (main_bp, admin_bp, cases_bp, audit_bp, evidence_bp, examine_bp, search_bp, reports_bp):
         app.register_blueprint(blueprint)
 
     from .audit import details_items
@@ -76,5 +77,6 @@ def create_app(env: str | None = None) -> Flask:
     from .auth import models as _auth_models  # noqa: F401
     from .cases import models as _case_models  # noqa: F401
     from .evidence import models as _evidence_models  # noqa: F401
+    from .reports import models as _report_models  # noqa: F401
 
     return app

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel %}
+{% block title %}Edit report · {{ case.case_number }}{% endblock %}
+{% block heading %}Report · <span class="mono">{{ case.case_number }}</span> · {{ case.title }}{% endblock %}
+
+{% block content %}
+<div class="cols-3-1">
+  {% call panel("Report text") %}
+  <form method="post" class="form" data-pending="Saving…">
+    {{ form.csrf_token }}
+    {% for key, label, hint in sections %}
+      <label>{{ label }}{% if key != 'scope' %} <span class="muted">(required)</span>{% endif %}
+        <span class="muted small">{{ hint }}</span>
+        <textarea class="input report-text" name="{{ key }}" rows="{{ 8 if key == 'findings' else 4 }}" maxlength="20000">{{ text.get(key, '') }}</textarea>
+      </label>
+    {% endfor %}
+    <div class="row-actions">
+      <a class="btn" href="{{ url_for('reports.view', case_id=case.id) }}">Cancel</a>
+      <button class="btn btn-primary" type="submit">Save new version</button>
+    </div>
+  </form>
+  {% endcall %}
+  {% call panel("How versions work") %}
+  <ul class="checklist">
+    <li>Every save creates a new version. Earlier versions are kept and can't be edited or deleted.</li>
+    <li>Each version freezes the evidence hashes and every successful tool run at that moment, and is hashed.</li>
+    <li>When the reviewer approves, the latest version is locked as the approved report.</li>
+  </ul>
+  {% endcall %}
+</div>
+{% endblock %}

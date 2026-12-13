@@ -4,8 +4,8 @@ Every allowed move is listed in TRANSITIONS. Anything not listed is
 impossible, whoever asks. Each transition says who may perform it and what
 must be true first; the server checks both on every request.
 
-Report-based conditions (a draft report before review, crypto-shredding
-before disposal) are added in step 6.
+A report must be saved before review; approval locks the approved report
+revision, and disposal crypto-shreds the working copies.
 """
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -52,6 +52,13 @@ def _has_verified_evidence(case) -> str | None:
     return None
 
 
+def _has_report(case) -> str | None:
+    report = getattr(case, "report", None)
+    if report is None or not report.revisions:
+        return "Write and save the examination report first."
+    return None
+
+
 def _needs_both_assigned(case) -> str | None:
     ex, rv = case.assignee("examiner"), case.assignee("reviewer")
     if ex is None or rv is None:
@@ -81,7 +88,8 @@ TRANSITIONS = (
     Transition("assign", "Confirm assignment", "intake_verified", "assigned", _is_custodian,
                _needs_both_assigned, fix_hint="assignments"),
     Transition("start_examination", "Start examination", "assigned", "under_examination", _examiner),
-    Transition("submit_for_review", "Submit for peer review", "under_examination", "peer_review", _examiner),
+    Transition("submit_for_review", "Submit for peer review", "under_examination", "peer_review", _examiner,
+               _has_report, fix_hint="report"),
     Transition("approve_report", "Approve report", "peer_review", "report_approved", _reviewer,
                confirm="Approving records that you reproduced and agree with the findings. The examiner and "
                        "reviewer for this case can no longer be changed."),

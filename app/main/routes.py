@@ -4,7 +4,6 @@ from flask import Blueprint, current_app, g, jsonify, render_template
 
 from ..audit.models import AuditEvent, AuditHead
 from ..auth.forms import ConfirmForm
-from ..auth.permissions import require_permission
 from ..cases import workflow
 from ..cases.access import visible_cases
 from ..cases.models import Case
@@ -57,12 +56,6 @@ def dashboard():
                  open_total=sum(v for k, v in counts.items() if k != "closed"),
                  categories=[(CATEGORIES[k], v) for k, v in sorted(by_category.items(), key=lambda x: -x[1])],
                  peak=max(counts.values(), default=0))
-
-
-@bp.get("/review")
-@require_permission("reports:draft", "reports:review", "reports:read")
-def review():
-    return _page("review", "main/review.html")
 
 
 @bp.get("/verify")

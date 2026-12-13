@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <title>{% block title %}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/print.css') }}">
+</head>
+<body>
+  <p class="screen-only toolbar">Use your browser's <strong>Print</strong> (Ctrl/Cmd + P) and choose <strong>Save as PDF</strong>.</p>
+  {% block body %}{% endblock %}
+</body>
+</html>

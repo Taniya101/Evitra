@@ -231,7 +231,12 @@ triggers — to correct a note, add a new one. Analysis runs are append-only the
 - **Public Verify page** (no login): the user drops in the file and receipt; the browser hashes the
   file locally, rebuilds the leaf, walks the Merkle proof and compares the root with the contract.
   The file never leaves the user's machine.
-- **Section 63 certificate data**: hashes and details pre-filled for the expert to check and sign.
+- **Reports**: append-only revisions; each freezes the text, evidence hashes and successful tool runs as
+  canonical JSON and stores its SHA-256. Review requires a report; approval locks the latest revision
+  (`reports.approved_revision_id`) and records its hash in the audit log for anchoring in step 7.
+  The requesting officer can read the report only after approval.
+- **Section 63 certificate data**: a printable sheet per case with every record's MD5/SHA-1/SHA-256,
+  acquisition details and custody events, clearly marked as data for the expert — not a certificate.
 
 ---
 

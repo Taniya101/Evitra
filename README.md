@@ -63,8 +63,8 @@ sandbox, and every step is in the audit chain. The command prints each demo acco
 | 5.5 | Visual identity, logo, hash fingerprint seals, demo data | ✅ Done |
 | 5.6 | Five more tools (hex, email, PDF, archive, SQLite), button system, confirmations, crypto-shredding at disposal | ✅ Done |
 | 5.7 | Cross-case indicator search | ✅ Done |
-| 6 | Reports, Section 63 data, PDF export | ⏳ Next |
-| 7 | Blockchain anchoring | — |
+| 6 | Versioned reports, peer-review approval, print/PDF, Section 63 certificate data | ✅ Done |
+| 7 | Blockchain anchoring | ⏳ Next |
 | 8 | Receipts and public Verify page | — |
 | 9 | Hardening and polish | — |
 
@@ -150,6 +150,15 @@ proves every one is contained, even with the innermost layer switched off.
 
 Every run records tool version, settings, input hash and output hash, so a reviewer can re-run it and
 EviTra shows **"Reproduced"** when the result is identical. Examiner notes are append-only.
+
+## Reports and Section 63 data
+
+The examiner writes the report inside EviTra. Every save is a new, append-only **version** that freezes
+the evidence hashes and every tool run it relies on, and is hashed itself. A case can't go to peer review
+without a report; when the reviewer approves, that exact version is locked and its hash recorded in the
+audit log. Reports print (or save as PDF) on clean A4 pages. A **Section 63 data sheet** collects each
+record's MD5/SHA-1/SHA-256, acquisition details and custody events for the expert to verify and sign —
+EviTra prepares the data, it does not replace the certificate.
 
 ## Cross-case search
 

@@ -96,12 +96,18 @@
           {% if blocked %}
             <p class="blocked-hint small" id="why-{{ t.name }}">{{ icon('alert') }}<span>{{ blocked }}
               {% if t.fix_hint == 'evidence' and can_submit %}<a href="{{ url_for('evidence.submit', case_id=case.id) }}">Submit evidence</a>{% endif %}
-              {% if t.fix_hint == 'assignments' %}Use <a href="#assignments">Assignments</a> below.{% endif %}</span></p>
+              {% if t.fix_hint == 'assignments' %}Use <a href="#assignments">Assignments</a> below.{% endif %}
+              {% if t.fix_hint == 'report' %}<a href="{{ url_for('reports.edit', case_id=case.id) }}">Write the report</a>{% endif %}</span></p>
           {% endif %}
         </form>
       {% else %}
         <p class="muted small">Nothing is waiting on you for this case.</p>
       {% endfor %}
+      {% if case.report or case.status == 'under_examination' %}
+        {% if current_user.can('reports:draft') or current_user.can('reports:review') or current_user.can('reports:read') or current_user.can('cases:manage') or (case.requested_by_id == current_user.id and case.status in ['report_approved', 'disposed', 'closed']) %}
+        <a class="btn btn-block" href="{{ url_for('reports.view', case_id=case.id) }}">{{ icon('review') }}{{ 'Report' if case.report else 'Examination report' }}</a>
+        {% endif %}
+      {% endif %}
       {% if case.evidence and (current_user.can('evidence:analyse') or current_user.can('reports:review') or current_user.can('reports:read')) %}
         <a class="btn btn-block" href="{{ url_for('examine.item', evidence_id=case.evidence[0].id) }}">{{ icon('examine') }}Open in examination</a>
       {% endif %}

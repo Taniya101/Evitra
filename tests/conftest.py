@@ -103,3 +103,13 @@ def upload_evidence(client, case_id, content=EVIDENCE_BYTES, algorithm="sha256",
         "file": (io.BytesIO(content), filename),
     }
     return client.post(f"/intake/{case_id}", data=data, content_type="multipart/form-data")
+
+
+REPORT_TEXT = {"summary": "The screenshot was edited after capture.",
+               "scope": "Item 01 examined with metadata, ELA and strings in the sandbox.",
+               "findings": "ELA shows a sharply bounded block over the amount field (run #2).",
+               "conclusion": "Consistent with editing; the bank statement should be compared."}
+
+
+def write_report(client, case_id, **overrides):
+    return client.post(f"/reports/case/{case_id}/edit", data={**REPORT_TEXT, **overrides})

@@ -488,3 +488,7 @@ input[type=file].input { padding: 4px; }
 .input-hero { font-size: 15px; padding: 9px 12px; }
 .context { color: var(--muted); max-width: 520px; word-break: break-word; }
 @media (max-width: 1100px) { .top-search { display: none; } }
+.report-body h3 { font-size: 14px; margin: 14px 0 6px; }
+.report-body h3:first-child { margin-top: 0; }
+.report-body p { max-width: 78ch; line-height: 1.6; }
+.report-text { font-family: var(--font); line-height: 1.55; }
