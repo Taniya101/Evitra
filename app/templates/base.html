@@ -26,6 +26,12 @@
       {% endfor %}
     </nav>
     <div class="topbar-right">
+      {% if current_user and (current_user.can('cases:view') or current_user.can('reports:read')) %}
+        <form class="top-search" method="get" action="{{ url_for('search.search') }}" role="search">
+          <label class="sr-only" for="top-q">Search across cases</label>
+          {{ icon('search') }}<input id="top-q" type="search" name="q" placeholder="Search UPI, phone, IP, hash…" minlength="4">
+        </form>
+      {% endif %}
       {% if current_user %}
         <a class="user-chip" href="{{ url_for('auth.account') }}" title="Your account">
           <span class="avatar" aria-hidden="true">{{ current_user.name[:1] | upper }}</span>

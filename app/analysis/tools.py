@@ -105,7 +105,7 @@ IOC_PATTERNS = {
     "url": re.compile(r"\bhttps?://[^\s\"'<>()\[\]{}]{4,300}", re.I),
     "email": re.compile(r"\b[a-z0-9._%+-]{1,64}@[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})*\.[a-z]{2,24}\b", re.I),
     # UPI handles look like name@bank — an @ with no dot after it (common in Indian payment fraud)
-    "upi_id": re.compile(r"\b[a-z0-9._-]{2,256}@(?:ok)?[a-z]{2,32}\b(?!\.)", re.I),
+    "upi_id": re.compile(r"\b[a-z0-9._-]{2,256}@(?:ok)?[a-z]{2,32}(?![\w-]|\.\w)", re.I),
     "ipv4": re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b"),
     "bitcoin": re.compile(r"\b(?:bc1[a-z0-9]{25,59}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b"),
     "ethereum": re.compile(r"\b0x[a-fA-F0-9]{40}\b"),

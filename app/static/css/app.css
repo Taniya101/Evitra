@@ -477,3 +477,14 @@ input[type=file].input { padding: 4px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
 .row-link { color: var(--text); }
 .row-link:hover { color: var(--accent-strong); }
+
+/* ================= Search ================= */
+.topbar-right { gap: 12px; }
+.top-search { display: flex; align-items: center; gap: 6px; padding: 0 10px; height: 28px; border-radius: 6px;
+  background: var(--panel); border: 1px solid var(--border); color: var(--faint); }
+.top-search:focus-within { border-color: var(--accent); }
+.top-search input { background: none; border: 0; color: var(--text); font: inherit; width: 220px; outline: none; }
+.search-hero { display: flex; gap: 8px; }
+.input-hero { font-size: 15px; padding: 9px 12px; }
+.context { color: var(--muted); max-width: 520px; word-break: break-word; }
+@media (max-width: 1100px) { .top-search { display: none; } }

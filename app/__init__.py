@@ -56,7 +56,8 @@ def create_app(env: str | None = None) -> Flask:
     from .cases.routes import bp as cases_bp
     from .evidence.routes import bp as evidence_bp
     from .main import bp as main_bp
-    for blueprint in (main_bp, admin_bp, cases_bp, audit_bp, evidence_bp, examine_bp):
+    from .search import bp as search_bp
+    for blueprint in (main_bp, admin_bp, cases_bp, audit_bp, evidence_bp, examine_bp, search_bp):
         app.register_blueprint(blueprint)
 
     from .audit import details_items
