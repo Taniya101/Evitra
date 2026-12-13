@@ -1,0 +1,16 @@
+<dl class="kv kv-compact">
+  <dt>Overall</dt><dd class="mono">{{ output.overall }} / 8.0 bits per byte</dd>
+  <dt>Assessment</dt><dd>{{ output.assessment }}</dd>
+  <dt>High-entropy blocks</dt><dd class="mono">{{ output.high_entropy_blocks }} of {{ output.blocks | length }}</dd>
+</dl>
+{% set n = output.blocks | length %}
+{% if n %}
+<svg class="entropy-chart" viewBox="0 0 600 130" role="img" aria-label="Entropy per block">
+  <line x1="0" y1="{{ 120 - 7.5 / 8 * 120 }}" x2="600" y2="{{ 120 - 7.5 / 8 * 120 }}" class="ec-threshold"/>
+  {% for b in output.blocks %}
+    {% set h = b.entropy / 8 * 120 %}
+    <rect x="{{ (loop.index0 * 600 / n) | round(2) }}" y="{{ (120 - h) | round(2) }}" width="{{ [600 / n - 1, 1] | max | round(2) }}" height="{{ h | round(2) }}" class="{{ 'ec-high' if b.entropy >= 7.5 else 'ec-bar' }}"><title>offset {{ b.offset }}: {{ b.entropy }}</title></rect>
+  {% endfor %}
+</svg>
+<p class="muted small">Each bar is a {{ (output.block_size // 1024) }} KB block. The dashed line marks 7.5 — above it, data is usually encrypted or compressed.</p>
+{% endif %}

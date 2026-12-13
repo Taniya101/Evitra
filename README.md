@@ -25,8 +25,8 @@ blockchain so anyone can verify them without trusting EviTra's server.
 | 3 | Cases, workflow, audit log | ✅ Done |
 | 4 | Evidence intake and encryption | ✅ Done |
 | 4.5 | Hardening — no plaintext temp files, account recovery, key rotation, ASVS mapping | ✅ Done |
-| 5 | Analysis tools (isolated worker) | ⏳ Next |
-| 6 | Reports, peer review, disposal | — |
+| 5 | Sandboxed analysis tools, reproduction, examiner notes | ✅ Done |
+| 6 | Reports, peer review, disposal | ⏳ Next |
 | 7 | Blockchain anchoring | — |
 | 8 | Receipts and public Verify page | — |
 | 9 | Hardening and polish | — |
@@ -100,6 +100,17 @@ pip-audit -r requirements.txt
 - **File-signature check:** magic bytes are compared with the extension (an `.exe` renamed to `.jpg` is flagged).
 - **Controlled download:** only the assigned examiner and reviewer can download. The file is decrypted,
   re-hashed and compared with the intake SHA-256 before a single byte is released; every download is logged.
+
+## Examination in a sandbox
+
+Suspect files are hostile input, so EviTra never parses them inside the web app. Each tool — **EXIF &
+GPS metadata, strings & IOCs (incl. UPI IDs), entropy, error level analysis, YARA** — runs in a fresh
+worker process with no secrets, no network, no file writes and hard CPU/memory/time limits. The test suite
+throws deliberately malicious "tools" at it (memory bombs, network calls, fork attempts, crashes…) and
+proves every one is contained, even with the innermost layer switched off.
+
+Every run records tool version, settings, input hash and output hash, so a reviewer can re-run it and
+EviTra shows **"Reproduced"** when the result is identical. Examiner notes are append-only.
 
 ## Security checks on every push
 

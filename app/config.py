@@ -31,6 +31,11 @@ class Config:
     SESSION_IDLE_MINUTES = int(os.environ.get("SESSION_IDLE_MINUTES", "30"))
     SESSION_ABSOLUTE_HOURS = int(os.environ.get("SESSION_ABSOLUTE_HOURS", "12"))
 
+    # --- Analysis sandbox (design doc §8, §10.3) ---
+    ANALYSIS_WALL_SECONDS = int(os.environ.get("ANALYSIS_WALL_SECONDS", "60"))
+    ANALYSIS_CPU_SECONDS = int(os.environ.get("ANALYSIS_CPU_SECONDS", "45"))
+    ANALYSIS_MEMORY_MB = int(os.environ.get("ANALYSIS_MEMORY_MB", "1024"))
+
     # --- Authentication ---
     # 32-byte key (64 hex chars) that encrypts sensitive fields such as 2FA secrets.
     DATA_ENCRYPTION_KEY = os.environ.get("DATA_ENCRYPTION_KEY")

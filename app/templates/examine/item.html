@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel, table, empty_row %}
+{% block title %}{{ ev.label }}{% endblock %}
+{% block heading %}<span class="mono">{{ ev.label }}</span> · {{ ev.description }}{% endblock %}
+
+{% block content %}
+<div class="panes panes-exam">
+  {# ---------- left: item + tools + notes ---------- #}
+  <section class="pane pane-tree">
+    <header class="pane-head">Evidence item</header>
+    <dl class="kv kv-compact">
+      <dt>File</dt><dd>{{ ev.original_filename }}</dd>
+      <dt>Size</dt><dd class="mono">{{ ev.size_bytes | filesizeformat }}</dd>
+      <dt>Signature</dt><dd>{{ ev.file_signature }}</dd>
+      <dt>SHA-256</dt><dd class="mono hash-full small">{{ ev.sha256 }}</dd>
+    </dl>
+
+    <header class="pane-head">Tools</header>
+    <div class="tool-list">
+      {% for name, tool in tools.items() %}
+        <form method="post" action="{{ url_for('examine.run', evidence_id=ev.id, tool=name) }}" class="tool-form">
+          {{ confirm.csrf_token }}
+          <div class="tool-row">
+            <span class="tool-name">{{ tool.label }}</span>
+            {% for p, (low, high, default) in tool_params.get(name, {}).items() %}
+              <input class="input input-tiny" type="number" name="{{ p }}" min="{{ low }}" max="{{ high }}" value="{{ default }}" title="{{ p | replace('_', ' ') }}">
+            {% endfor %}
+            <button class="btn btn-small {{ 'btn-primary' if can_run }}" type="submit" {{ 'disabled' if not can_run }}>Run</button>
+          </div>
+          <p class="muted small">{{ tool.description }}</p>
+        </form>
+      {% endfor %}
+      {% if not can_run %}<p class="muted small">Read-only: tools run only for the assigned examiner during
+        examination, or the assigned reviewer during peer review.</p>{% endif %}
+    </div>
+
+    <header class="pane-head">Examiner notes</header>
+    <div class="notes">
+      {% for n in ev.notes %}
+        <div class="note">
+          <p class="muted small">{{ n.created_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC · {{ n.author.name }}</p>
+          <p class="prewrap">{{ n.body }}</p>
+        </div>
+      {% else %}
+        <p class="muted small">No notes yet.</p>
+      {% endfor %}
+      {% if can_run %}
+      <form method="post" action="{{ url_for('examine.add_note', evidence_id=ev.id) }}" class="form">
+        {{ confirm.csrf_token }}
+        <textarea class="input" name="body" rows="3" maxlength="5000" placeholder="What you did, saw and concluded — written as you go."></textarea>
+        <div><button class="btn btn-small" type="submit">Add note</button></div>
+        <p class="muted small">Append-only: notes can't be edited or deleted.</p>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+
+  {# ---------- middle: runs ---------- #}
+  <section class="pane pane-main">
+    <header class="pane-head">Runs</header>
+    {% call table(["#", "Tool", "Status", "Time", "Output hash", "By"]) %}
+      {% for r in runs %}
+        <tr class="{{ 'row-selected' if selected and r.id == selected.id }}">
+          <td class="mono"><a href="{{ url_for('examine.item', evidence_id=ev.id, run=r.id) }}">{{ r.id }}</a></td>
+          <td>{{ tools[r.tool].label if r.tool in tools else r.tool }}</td>
+          <td><span class="badge {{ 'badge-ok' if r.status == 'ok' else 'badge-bad' }}">{{ r.status_label }}</span></td>
+          <td class="mono nowrap">{{ r.started_at.strftime('%m-%d %H:%M') }}</td>
+          <td class="mono hash">{{ (r.output_sha256 or '—')[:12] }}</td>
+          <td>{{ r.run_by.name }}</td>
+        </tr>
+      {% else %}
+        {{ empty_row(6, "No tools have been run on this item yet.") }}
+      {% endfor %}
+    {% endcall %}
+
+    {% if selected %}
+    <header class="pane-head">Run #{{ selected.id }} · {{ tools[selected.tool].label if selected.tool in tools else selected.tool }}</header>
+    <div class="run-detail">
+      {% if reproduction %}
+        <div class="result {{ 'result-ok' if reproduction.match else 'result-bad' }}">
+          <p class="result-title">{{ 'Reproduced' if reproduction.match else 'Does NOT reproduce' }}</p>
+          <p class="small">Same tool version, settings and input as run #{{ reproduction.run.id }}
+            ({{ reproduction.run.run_by.name }}) — output hash {{ 'identical' if reproduction.match else 'different' }}.</p>
+        </div>
+      {% endif %}
+      {% if selected.status != 'ok' %}
+        <div class="result result-bad"><p class="result-title">{{ selected.status_label }}</p><p class="small">{{ selected.error }}</p></div>
+      {% elif output %}
+        {% include "examine/_out_" ~ selected.tool ~ ".html" ignore missing %}
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  {# ---------- right: provenance ---------- #}
+  <section class="pane pane-detail">
+    <header class="pane-head">Provenance</header>
+    {% if selected %}
+    <dl class="kv kv-compact">
+      <dt>Tool</dt><dd class="mono small">{{ selected.tool }}</dd>
+      <dt>Version</dt><dd class="mono small">{{ selected.tool_version }}</dd>
+      <dt>Settings</dt><dd class="mono small">{{ selected.parameters }}</dd>
+      <dt>Input SHA-256</dt><dd class="mono small hash-full">{{ selected.input_sha256 }}</dd>
+      <dt>Output SHA-256</dt><dd class="mono small hash-full">{{ selected.output_sha256 or '—' }}</dd>
+      <dt>Started (UTC)</dt><dd class="mono small">{{ selected.started_at.strftime('%Y-%m-%d %H:%M:%S') }}</dd>
+      <dt>Duration</dt><dd class="mono small">{{ selected.duration_ms }} ms</dd>
+      <dt>Run by</dt><dd class="small">{{ selected.run_by.name }} ({{ selected.run_by_role }})</dd>
+      <dt>Sandbox</dt>
+      <dd class="small">
+        {% for k, v in (selected.sandbox | fromjson).items() %}
+          <span class="detail-pair">{{ '✓' if v else '✗' }} {{ k | replace('_', ' ') }}</span>
+        {% endfor %}
+      </dd>
+    </dl>
+    <p class="muted small panel-actions">Re-running the same tool on the same input must give the same output
+    hash. That's what makes a finding reproducible.</p>
+    {% else %}
+      <p class="muted small">Select a run.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

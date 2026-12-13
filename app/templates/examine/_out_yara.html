@@ -1,0 +1,7 @@
+<p class="muted small">Rule files: {{ output.rule_files | join(', ') }} · report-only, nothing is quarantined.</p>
+<table class="grid-table compact"><thead><tr><th>Rule</th><th>Severity</th><th>Description</th><th>Matched</th></tr></thead><tbody>
+  {% for m in output.matches %}
+    <tr><td class="mono small">{{ m.rule }}</td><td><span class="badge {{ 'badge-bad' if m.severity == 'high' else 'badge-warn' if m.severity == 'medium' else '' }}">{{ m.severity or '—' }}</span></td>
+      <td>{{ m.description }}</td><td class="mono small">{{ m.strings | join(' ') }}</td></tr>
+  {% else %}<tr class="empty-row"><td colspan="4">No rules matched.</td></tr>{% endfor %}
+</tbody></table>

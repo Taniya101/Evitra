@@ -9,7 +9,7 @@ from app.auth.models import Invite, User, UserSession
 from app.extensions import db
 from conftest import PASSWORD, totp_secret
 
-PROTECTED = ["/", "/cases/", "/intake/", "/examine", "/review", "/audit/", "/admin/", "/auth/account"]
+PROTECTED = ["/", "/cases/", "/intake/", "/examine/", "/review", "/audit/", "/admin/", "/auth/account"]
 
 
 # ---------- deny by default ----------
@@ -162,11 +162,11 @@ def test_disabling_user_ends_their_sessions(app, make_user, login, client):
     ex_client = app.test_client()
     ex_client.post("/auth/login", data={"email": examiner.email, "password": PASSWORD})
     ex_client.post("/auth/2fa", data={"code": pyotp.TOTP(totp_secret(examiner)).now()})
-    assert ex_client.get("/examine").status_code == 200
+    assert ex_client.get("/examine/").status_code == 200
 
     login(admin)
     client.post(f"/admin/users/{examiner.id}/disable")
-    assert ex_client.get("/examine").status_code == 302
+    assert ex_client.get("/examine/").status_code == 302
 
 
 def test_idle_timeout(app, client, make_user, login):
@@ -189,18 +189,18 @@ def test_open_redirect_blocked(client, make_user, login):
 # ---------- roles (separation of duties) ----------
 
 @pytest.mark.parametrize("role,path,expected", [
-    ("examiner", "/examine", 200),
+    ("examiner", "/examine/", 200),
     ("examiner", "/admin/", 403),
     ("examiner", "/audit/", 403),
     ("admin", "/admin/", 200),
-    ("admin", "/examine", 403),        # admin manages people, never evidence
+    ("admin", "/examine/", 403),        # admin manages people, never evidence
     ("admin", "/review", 403),
     ("auditor", "/audit/", 200),
-    ("auditor", "/examine", 403),
+    ("auditor", "/examine/", 200),
     ("officer", "/intake/", 200),
     ("officer", "/review", 403),
     ("custodian", "/intake/", 200),
-    ("custodian", "/examine", 403),
+    ("custodian", "/examine/", 403),
     ("reviewer", "/review", 200),
     ("reviewer", "/intake/", 403),
 ])
