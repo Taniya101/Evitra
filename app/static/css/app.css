@@ -429,3 +429,7 @@ input[type=file].input { padding: 4px; }
 .cat-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--border-soft); }
 .cat-row:last-child { border-bottom: 0; }
 @media (max-width: 1000px) { .dash-top { grid-template-columns: 1fr; } }
+.hexdump { background: var(--bg-deep); padding: 10px; border-radius: 4px; overflow: auto; max-height: 460px; line-height: 1.55; }
+.result-warn { border-left: 4px solid var(--warn); }
+.result-warn .result-title { color: var(--warn); }
+.row-flag td { background: rgba(255, 107, 107, 0.06); }

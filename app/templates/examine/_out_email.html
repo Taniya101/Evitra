@@ -1,0 +1,25 @@
+{% if not output.is_email %}<p class="muted">{{ output.note }}</p>{% else %}
+{% if output.warnings %}
+<div class="result result-bad"><p class="result-title">{{ output.warnings | length }} phishing indicator{{ 's' if output.warnings | length != 1 }}</p>
+  <ul class="plain-list small">{% for w in output.warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>
+{% else %}
+<div class="result result-ok"><p class="result-title">No header mismatches found</p><p class="small">That doesn't prove the message is genuine; check the links and attachments too.</p></div>
+{% endif %}
+<dl class="kv kv-compact">
+  {% for k, v in output.headers.items() if v %}<dt>{{ k }}</dt><dd class="small">{{ v }}</dd>{% endfor %}
+  <dt>SPF / DKIM / DMARC</dt>
+  <dd>{% for mech in ['spf', 'dkim', 'dmarc'] %}{% set r = output.auth.get(mech, 'not reported') %}
+    <span class="badge {{ 'badge-ok' if r == 'pass' else 'badge-bad' if r in ('fail', 'softfail') else '' }}">{{ mech | upper }} {{ r }}</span> {% endfor %}</dd>
+</dl>
+<table class="grid-table compact"><thead><tr><th>Hop</th><th>IP addresses</th><th>Received header (oldest first)</th></tr></thead><tbody>
+  {% for h in output.received %}<tr><td class="mono">{{ h.hop }}</td><td class="mono small">{{ h.ips | join(', ') or '—' }}</td><td class="small">{{ h.text }}</td></tr>
+  {% else %}<tr class="empty-row"><td colspan="3">No Received headers.</td></tr>{% endfor %}
+</tbody></table>
+{% if output.urls %}<p class="side-group">Links in the message</p>
+<ul class="plain-list mono small">{% for u in output.urls %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
+{% if output.attachments %}<p class="side-group">Attachments</p>
+<table class="grid-table compact"><thead><tr><th>File</th><th>Type</th><th>Size</th><th>SHA-256</th></tr></thead><tbody>
+  {% for a in output.attachments %}<tr><td>{{ a.filename }}</td><td class="small">{{ a.type }}</td><td class="mono small">{{ a.size | filesizeformat }}</td>
+  <td class="mono small"><span class="hash-cell">{{ a.sha256 | seal(12) }}{{ a.sha256[:16] }}…</span></td></tr>{% endfor %}
+</tbody></table>{% endif %}
+{% endif %}

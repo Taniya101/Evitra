@@ -200,6 +200,11 @@ All local, deterministic, and run in the sandboxed worker (§10.3). The web app 
 | Strings & IOCs | ASCII + UTF-16 strings; URLs, emails, **UPI IDs**, IPv4, Indian phone numbers, Bitcoin and Ethereum addresses with offsets |
 | Entropy | Shannon entropy overall and per 64 KB block, with a chart — flags encrypted/packed regions |
 | Error Level Analysis | JPEG re-save difference map. Presented as an indicator, never proof |
+| Hex viewer | 4 KB pages of hex + ASCII at any offset, plus the last 32 bytes |
+| Email header analysis | `.eml` parsing: From/Reply-To/Return-Path mismatches, spoofed display names, SPF/DKIM/DMARC results, Received chain with IPs, links, attachment SHA-256 |
+| PDF inspector | pdfid-style counts of `/JavaScript`, `/OpenAction`, `/Launch`, `/EmbeddedFile`, `/XFA`…, `#`-obfuscated names, incremental updates, linked URIs. Nothing is rendered |
+| Archive inspector | ZIP/OOXML/APK listing **without extraction**: compression ratios (zip bombs), encrypted entries, path traversal, executables, double extensions, VBA macros |
+| SQLite inspector | Read-only in-memory open (connection made before the sandbox locks, data loaded after); tables, counts, samples; recognises Android `mmssms.db` and WhatsApp `msgstore.db` messages; runaway queries aborted |
 | YARA | Bundled rules (test signature, UPX, injection APIs, encoded PowerShell, ransom notes, credential stealers). Report-only: evidence is never quarantined or deleted |
 
 Planned: OCR (Tesseract) and ClamAV need external binaries, so they will run in a separate container worker.

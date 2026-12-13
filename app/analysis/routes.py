@@ -20,7 +20,8 @@ from .tools import TOOLS
 
 bp = Blueprint("examine", __name__, url_prefix="/examine")
 
-TOOL_PARAMS = {"strings": {"min_length": (4, 64, 6)}, "ela": {"quality": (50, 98, 90)}}
+TOOL_PARAMS = {"strings": {"min_length": (4, 64, 6)}, "ela": {"quality": (50, 98, 90)},
+               "hex": {"offset": (0, 2 ** 40, 0)}}
 
 
 # ---------- who may do what ----------

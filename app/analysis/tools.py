@@ -270,6 +270,277 @@ class Yara(Tool):
             for m in sorted(matches, key=lambda m: m.rule)]}
 
 
+# ---------------------------------------------------------------- hex viewer
+
+class HexView(Tool):
+    name = "hex"
+    label = "Hex viewer"
+    description = "Raw bytes as hexadecimal and ASCII, 4 KB at a time — for checking headers, footers and embedded data by eye."
+
+    def run(self, data, params, filename):
+        offset = max(0, min(int(params.get("offset", 0)), max(len(data) - 1, 0)))
+        offset -= offset % 16
+        chunk = data[offset:offset + 4096]
+        rows = []
+        for i in range(0, len(chunk), 16):
+            line = chunk[i:i + 16]
+            rows.append({"o": offset + i, "h": " ".join(f"{b:02x}" for b in line),
+                         "a": "".join(chr(b) if 32 <= b < 127 else "." for b in line)})
+        return {"offset": offset, "length": len(chunk), "file_size": len(data), "rows": rows,
+                "tail_hex": " ".join(f"{b:02x}" for b in data[-32:])}
+
+
+# ---------------------------------------------------------------- email headers
+
+_IP = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+_AUTH = re.compile(r"\b(spf|dkim|dmarc)=(\w+)", re.I)
+
+
+class EmailHeaders(Tool):
+    name = "email"
+    label = "Email header analysis"
+    description = ("Parses an .eml message: sender, Reply-To and Return-Path mismatches, SPF/DKIM/DMARC "
+                   "results, the Received chain with IPs, links and attachment hashes — for phishing cases.")
+
+    def prepare(self):
+        import email
+        import email.policy
+        email.message_from_bytes(b"From: a <a@b.c>\nTo: x@y.z\nSubject: warm\n\nbody", policy=email.policy.default)
+
+    def run(self, data, params, filename):
+        import email
+        import email.policy
+        import email.utils
+        msg = email.message_from_bytes(data, policy=email.policy.default)
+        if not (msg.get("From") or msg.get("Received")):
+            return {"is_email": False, "note": "No email headers found."}
+
+        def domain(value):
+            addr = email.utils.parseaddr(str(value or ""))[1]
+            return addr.rsplit("@", 1)[-1].lower() if "@" in addr else ""
+
+        from_name, from_addr = email.utils.parseaddr(str(msg.get("From", "")))
+        headers = {h: str(msg.get(h, ""))[:300] for h in
+                   ("From", "To", "Cc", "Reply-To", "Return-Path", "Subject", "Date", "Message-ID", "X-Mailer")}
+        hops = []
+        for i, value in enumerate(reversed(msg.get_all("Received") or [])):
+            text = " ".join(str(value).split())
+            hops.append({"hop": i + 1, "text": text[:400], "ips": [ip for ip in _IP.findall(text) if _valid_ip(ip)]})
+        auth = {}
+        for value in (msg.get_all("Authentication-Results") or []) + (msg.get_all("Received-SPF") or []):
+            for mech, result in _AUTH.findall(str(value)):
+                auth.setdefault(mech.lower(), result.lower())
+            if str(value).lower().startswith(("pass", "fail", "softfail", "neutral", "none")):
+                auth.setdefault("spf", str(value).split()[0].lower())
+
+        warnings = []
+        fd = domain(msg.get("From"))
+        if msg.get("Reply-To") and domain(msg.get("Reply-To")) not in ("", fd):
+            warnings.append(f"Reply-To domain ({domain(msg.get('Reply-To'))}) differs from From ({fd}).")
+        if msg.get("Return-Path") and domain(msg.get("Return-Path")) not in ("", fd):
+            warnings.append(f"Return-Path domain ({domain(msg.get('Return-Path'))}) differs from From ({fd}).")
+        if "@" in from_name and from_name.strip().lower() != from_addr.lower():
+            warnings.append("The display name contains a different email address than the real sender.")
+        for mech in ("spf", "dkim", "dmarc"):
+            if auth.get(mech) in ("fail", "softfail", "permerror"):
+                warnings.append(f"{mech.upper()} {auth[mech]}.")
+
+        urls, attachments = set(), []
+        for part in msg.walk():
+            if part.is_multipart():
+                continue
+            payload = part.get_payload(decode=True) or b""
+            if part.get_filename():
+                attachments.append({"filename": part.get_filename()[:200], "type": part.get_content_type(),
+                                    "size": len(payload), "sha256": hashlib.sha256(payload).hexdigest()})
+            elif part.get_content_maintype() == "text":
+                text = payload.decode(part.get_content_charset() or "utf-8", "replace")
+                urls.update(u.rstrip(".,;:!?\"')") for u in IOC_PATTERNS["url"].findall(text))
+        return {"is_email": True, "headers": headers, "received": hops, "auth": auth, "warnings": warnings,
+                "urls": sorted(urls)[:200], "attachments": attachments}
+
+
+# ---------------------------------------------------------------- PDF inspector
+
+PDF_KEYWORDS = ("/JS", "/JavaScript", "/OpenAction", "/AA", "/Launch", "/EmbeddedFile", "/RichMedia", "/XFA",
+                "/AcroForm", "/URI", "/SubmitForm", "/ObjStm", "/Encrypt", "/Page")
+PDF_RISKY = {"/JS", "/JavaScript", "/OpenAction", "/AA", "/Launch", "/EmbeddedFile", "/RichMedia", "/XFA"}
+_PDF_NAME = re.compile(rb"/[A-Za-z0-9#]+")
+
+
+class PdfInspector(Tool):
+    name = "pdf"
+    label = "PDF inspector"
+    description = ("Counts the PDF features attackers abuse — JavaScript, auto-open actions, launch commands, "
+                   "embedded files — detects obfuscated names, and lists linked URLs. Nothing is rendered.")
+
+    def run(self, data, params, filename):
+        if not data.startswith(b"%PDF-"):
+            return {"is_pdf": False, "note": "No PDF header at the start of the file."}
+        counts = {k: 0 for k in PDF_KEYWORDS}
+        obfuscated = 0
+        for m in _PDF_NAME.finditer(data):
+            raw = m.group()
+            name = raw
+            if b"#" in raw:
+                try:
+                    name = re.sub(rb"#([0-9A-Fa-f]{2})", lambda x: bytes([int(x.group(1), 16)]), raw)
+                    obfuscated += name != raw
+                except ValueError:
+                    pass
+            key = name.decode("latin-1")
+            if key in counts:
+                counts[key] += 1
+        structure = {k: data.count(k.encode()) for k in ("obj", "endobj", "stream", "endstream", "xref", "trailer", "%%EOF")}
+        uris = sorted({u.decode("latin-1")[:300] for u in re.findall(rb"/URI\s*\(([^)]{1,400})\)", data)})[:100]
+        risky = {k: v for k, v in counts.items() if k in PDF_RISKY and v}
+        level = "high" if (risky.keys() & {"/JS", "/JavaScript", "/Launch"} or obfuscated) else \
+                "medium" if risky else "low"
+        return {"is_pdf": True, "version": data[5:8].decode("latin-1", "replace"), "keywords": counts,
+                "structure": structure, "obfuscated_names": obfuscated, "risky": risky, "uris": uris,
+                "risk": level, "incremental_updates": max(structure["%%EOF"] - 1, 0)}
+
+
+# ---------------------------------------------------------------- archive inspector
+
+EXECUTABLE_EXT = {"exe", "dll", "scr", "com", "bat", "cmd", "ps1", "vbs", "vbe", "js", "jse", "wsf", "hta",
+                  "lnk", "msi", "jar", "apk", "sh", "iso", "img"}
+DOC_EXT = {"pdf", "doc", "docx", "xls", "xlsx", "jpg", "jpeg", "png", "txt", "mp4"}
+
+
+class ArchiveInspector(Tool):
+    name = "archive"
+    label = "Archive inspector"
+    description = ("Lists a ZIP's contents WITHOUT extracting it: compression ratios (zip-bomb check), "
+                   "encrypted entries, path traversal, executables, double extensions and Office macros.")
+
+    def prepare(self):
+        import zipfile  # noqa: F401
+
+    def run(self, data, params, filename):
+        import zipfile
+        try:
+            zf = zipfile.ZipFile(io.BytesIO(data))
+        except zipfile.BadZipFile:
+            return {"is_archive": False, "note": "Not a ZIP container (zip, docx, xlsx, apk, jar…)."}
+        infos = zf.infolist()
+        total_c = sum(i.compress_size for i in infos)
+        total_u = sum(i.file_size for i in infos)
+        entries, findings = [], []
+        names = {i.filename for i in infos}
+        for i in infos[:5000]:
+            flags = []
+            parts = i.filename.lower().rsplit("/", 1)[-1].split(".")
+            ext = parts[-1] if len(parts) > 1 else ""
+            ratio = (i.file_size / i.compress_size) if i.compress_size else 0
+            if i.flag_bits & 0x1:
+                flags.append("encrypted")
+            if i.filename.startswith(("/", "\\")) or ".." in i.filename.replace("\\", "/").split("/"):
+                flags.append("path traversal")
+            if ext in EXECUTABLE_EXT:
+                flags.append("executable")
+            if len(parts) > 2 and parts[-2] in DOC_EXT and ext in EXECUTABLE_EXT:
+                flags.append("double extension")
+            if ratio > 100:
+                flags.append("extreme compression")
+            if ext in ("zip", "rar", "7z", "gz", "iso"):
+                flags.append("nested archive")
+            entries.append({"name": i.filename[:300], "size": i.file_size, "compressed": i.compress_size,
+                            "ratio": round(ratio, 1), "modified": "%04d-%02d-%02d %02d:%02d:%02d" % i.date_time,
+                            "flags": flags})
+            findings += [f"{f}: {i.filename[:120]}" for f in flags]
+        office = next((k for k, v in (("Word document", "word/document.xml"), ("Excel workbook", "xl/workbook.xml"),
+                                       ("PowerPoint", "ppt/presentation.xml"), ("Android app (APK)", "AndroidManifest.xml"),
+                                       ("Java archive", "META-INF/MANIFEST.MF")) if v in names), None)
+        macros = [n for n in names if n.lower().endswith("vbaproject.bin")]
+        overall = round(total_u / total_c, 1) if total_c else 0
+        if overall > 100 or total_u > 10 * 1024 ** 3:
+            findings.insert(0, f"Possible zip bomb: expands to {total_u:,} bytes (ratio {overall}:1).")
+        if macros:
+            findings.insert(0, "Contains VBA macros (" + ", ".join(sorted(macros)) + ").")
+        return {"is_archive": True, "entry_count": len(infos), "shown": len(entries), "compressed_total": total_c,
+                "uncompressed_total": total_u, "ratio": overall, "container": office, "macros": sorted(macros),
+                "findings": findings[:200], "entries": entries, "comment": zf.comment.decode("latin-1")[:300]}
+
+
+# ---------------------------------------------------------------- SQLite inspector
+
+class SqliteInspector(Tool):
+    name = "sqlite"
+    label = "SQLite inspector"
+    description = ("Opens a SQLite database read-only in memory: tables, row counts and samples, and "
+                   "recognises Android SMS (mmssms.db) and WhatsApp (msgstore.db) messages.")
+
+    def __init__(self):
+        self._conn = None
+
+    def prepare(self):
+        import sqlite3
+        # Connected BEFORE the sandbox hook (which blocks sqlite3.connect); evidence is loaded later.
+        self._conn = sqlite3.connect(":memory:")
+
+    def run(self, data, params, filename):
+        import datetime
+        if not data.startswith(b"SQLite format 3\x00"):
+            return {"is_sqlite": False, "note": "No SQLite header at the start of the file."}
+        conn = self._conn
+        conn.deserialize(data)
+        conn.execute("PRAGMA query_only = ON")
+        steps = {"n": 0}
+
+        def guard():
+            steps["n"] += 1
+            return 1 if steps["n"] > 20000 else 0      # abort runaway queries (a non-zero return stops SQLite)
+        conn.set_progress_handler(guard, 1000)
+
+        def q(sql, args=()):
+            return conn.execute(sql, args).fetchall()
+
+        tables = []
+        for (name,) in q("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")[:200]:
+            ident = '"' + name.replace('"', '""') + '"'
+            cols = [r[1] for r in q(f"PRAGMA table_info({ident})")]   # nosec B608 — identifier quoted
+            try:
+                count = q(f"SELECT COUNT(*) FROM {ident}")[0][0]      # nosec B608
+                sample = [[_cell(v) for v in row] for row in q(f"SELECT * FROM {ident} LIMIT 5")]  # nosec B608
+            except Exception as exc:  # noqa: BLE001
+                count, sample = None, [[f"unreadable: {type(exc).__name__}"]]
+            tables.append({"name": name, "columns": cols, "rows": count, "sample": sample})
+
+        names = {t["name"] for t in tables}
+        messages, kind = [], None
+        if "sms" in names:
+            kind = "Android SMS (mmssms.db)"
+            for addr, date, typ, body in q("SELECT address, date, type, body FROM sms ORDER BY date LIMIT 200"):
+                messages.append({"party": _cell(addr), "time": _epoch_ms(date, datetime),
+                                 "direction": {1: "received", 2: "sent"}.get(typ, str(typ)), "text": _cell(body, 500)})
+        elif "messages" in names:
+            cols = next(t["columns"] for t in tables if t["name"] == "messages")
+            if {"key_remote_jid", "data", "timestamp", "key_from_me"} <= set(cols):
+                kind = "WhatsApp (msgstore.db)"
+                for jid, text, ts, me in q("SELECT key_remote_jid, data, timestamp, key_from_me FROM messages "
+                                           "ORDER BY timestamp LIMIT 200"):
+                    messages.append({"party": _cell(jid), "time": _epoch_ms(ts, datetime),
+                                     "direction": "sent" if me else "received", "text": _cell(text, 500)})
+        return {"is_sqlite": True, "table_count": len(tables), "tables": tables, "recognised": kind,
+                "messages": messages}
+
+
+def _cell(value, limit=120):
+    if value is None:
+        return None
+    if isinstance(value, bytes):
+        return f"<{len(value)} bytes>"
+    return str(value)[:limit] if isinstance(value, str) else value
+
+
+def _epoch_ms(value, datetime):
+    try:
+        return datetime.datetime.fromtimestamp(int(value) / 1000, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    except (TypeError, ValueError, OverflowError, OSError):
+        return str(value)
+
+
 # ---------------------------------------------------------------- self-test tools
 # Deliberately hostile "tools" used ONLY by the test suite to prove the sandbox
 # contains them. The parent only allows them when ANALYSIS_ALLOW_SELFTEST is on.
@@ -367,7 +638,8 @@ class Echo(_SelfTest):
 
 # ---------------------------------------------------------------- registry
 
-TOOLS = {t.name: t for t in (Metadata(), StringsIOCs(), Entropy(), ErrorLevelAnalysis(), Yara())}
+TOOLS = {t.name: t for t in (Metadata(), StringsIOCs(), HexView(), Entropy(), ErrorLevelAnalysis(),
+                              EmailHeaders(), PdfInspector(), ArchiveInspector(), SqliteInspector(), Yara())}
 SELFTEST = {t.name: t for t in (CpuSpin(), MemoryBomb(), Network(), Subprocess(), WriteFile(),
                                 ReadEnvironment(), OutputFlood(), Crash(), NativeCode(), Sleep(), Echo())}
 

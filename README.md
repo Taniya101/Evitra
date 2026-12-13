@@ -138,8 +138,10 @@ pip-audit -r requirements.txt
 
 ## Examination in a sandbox
 
-Suspect files are hostile input, so EviTra never parses them inside the web app. Each tool — **EXIF &
-GPS metadata, strings & IOCs (incl. UPI IDs), entropy, error level analysis, YARA** — runs in a fresh
+Suspect files are hostile input, so EviTra never parses them inside the web app. Each of the ten tools —
+**EXIF & GPS metadata, strings & IOCs (incl. UPI IDs), hex viewer, entropy, error level analysis, email
+header analysis, PDF inspector, archive inspector (zip bombs, macros), SQLite inspector (Android SMS,
+WhatsApp) and YARA** — runs in a fresh
 worker process with no secrets, no network, no file writes and hard CPU/memory/time limits. The test suite
 throws deliberately malicious "tools" at it (memory bombs, network calls, fork attempts, crashes…) and
 proves every one is contained, even with the innermost layer switched off.

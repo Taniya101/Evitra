@@ -65,7 +65,7 @@ def test_examiner_runs_metadata_in_sandbox(lab):
     assert "iPhone 14" in page and "17.3851" in page
 
 
-@pytest.mark.parametrize("tool", ["strings", "entropy", "ela", "yara"])
+@pytest.mark.parametrize("tool", ["metadata", "strings", "hex", "entropy", "ela", "email", "pdf", "archive", "sqlite", "yara"])
 def test_every_tool_runs(lab, tool):
     _, c, _, ev = lab
     _run(c["examiner"], ev, tool)

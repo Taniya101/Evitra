@@ -85,6 +85,53 @@ FAKE_DROPPER = (b"MZ\x90\x00\x03\x00\x00\x00" + b"\x00" * 56 + b"This program ca
                 b"powershell -w hidden -enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQA\x00" +
                 b"http://203.0.113.77/payload.bin\x00" + bytes(range(256)) * 64)
 
+def _phishing_email() -> bytes:
+    return b"""Received: from mail.sbi-kyc-update.example (unknown [198.51.100.23]) by mx.victim-mail.example; Tue, 2 Dec 2026 09:12:01 +0530
+Received: from [10.0.0.5] (helo=localhost) by mail.sbi-kyc-update.example; Tue, 2 Dec 2026 09:11:58 +0530
+Authentication-Results: mx.victim-mail.example; spf=fail smtp.mailfrom=sbi-kyc-update.example; dkim=none; dmarc=fail
+From: "alerts@onlinesbi.example" <noreply@sbi-kyc-update.example>
+Reply-To: support@kyc-helpdesk.example
+Return-Path: <bounce@bulk-mailer.example>
+To: resident@victim-mail.example
+Subject: URGENT: YONO account blocked - update PAN today
+Date: Tue, 2 Dec 2026 09:11:55 +0530
+Message-ID: <8812.4471@sbi-kyc-update.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Dear customer, your YONO account will be blocked today.
+Update your PAN here: https://sbi-kyc-update.example/login
+Helpline: 7032119876
+"""
+
+
+def _sms_database() -> bytes:
+    import sqlite3
+    c = sqlite3.connect(":memory:")
+    c.execute("CREATE TABLE sms (_id INTEGER PRIMARY KEY, address TEXT, date INTEGER, type INTEGER, body TEXT)")
+    rows = [("VK-SBIINB", 1764647520000, 1, "Dear customer your SBI YONO account will be blocked today. Update PAN: "
+             "https://sbi-kyc-update.example/login"),
+            ("AX-HDFCBK", 1764655800000, 1, "HDFC: Rs 49,999 debited. If not you call 7032119876 immediately"),
+            ("+917032119876", 1764656100000, 2, "I didn't make this payment, please help"),
+            ("+917032119876", 1764656220000, 1, "Sir share the OTP to reverse the transaction"),
+            ("JD-ELECTR", 1764765300000, 1, "Your electricity will be disconnected tonight. Call officer 9123456780")]
+    c.executemany("INSERT INTO sms (address, date, type, body) VALUES (?, ?, ?, ?)", rows)
+    c.execute("CREATE TABLE threads (_id INTEGER PRIMARY KEY, recipient_ids TEXT, message_count INTEGER)")
+    c.commit()
+    return c.serialize()
+
+
+def _macro_document() -> bytes:
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("word/document.xml", "<w:document>Offer letter - enable editing to view</w:document>")
+        z.writestr("word/vbaProject.bin", b"\xd0\xcf\x11\xe0 AutoOpen Shell powershell -w hidden" + b"\x00" * 512)
+        z.writestr("docProps/app.xml", "<Properties><Application>Microsoft Office Word</Application></Properties>")
+    return buf.getvalue()
+
+
 SMS_EXPORT = """address,date,body
 VK-SBIINB,2026-12-02 09:12,Dear customer your SBI YONO account will be blocked today. Update PAN: https://sbi-kyc-update.example/login
 AX-HDFCBK,2026-12-02 11:40,HDFC: Rs 49,999 debited. If not you call 7032119876 immediately
@@ -95,7 +142,9 @@ HR_EXPORT = ("employee_id,name,pan_last4,salary_band,email\n" +
              "".join(f"E{1000 + i},Employee {i},{(i * 37) % 9000 + 1000},B{i % 5},emp{i}@company.example\n"
                      for i in range(1, 400))).encode()
 
-FAKE_OFFER = (b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj << /Type /Catalog >> endobj\n"
+FAKE_OFFER = (b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj << /Type /Catalog /OpenAction 2 0 R >> endobj\n"
+              b"2 0 obj << /S /J#61vaScript /JS (app.launchURL('http://hire-now.example/pay', true)) >> endobj\n"
+              b"3 0 obj << /URI (http://hire-now.example/register) >> endobj\n"
               b"BT (Congratulations! Selected for Data Entry role. Pay registration fee Rs 2,499 to "
               b"hr.onboarding@okicici and email documents to careers-desk@hire-now.example) ET\n%%EOF\n")
 
@@ -126,18 +175,27 @@ CASES = [
      "notes": [("examiner", "YARA flags UPX packing, process-injection APIs and an encoded PowerShell command "
                             "in svch0st.exe; ransom note matches the ransom-note rule. C2 candidate "
                             "203.0.113.77 (documentation range in this demo).")]},
-    {"title": "Bank KYC phishing SMS campaign", "category": "financial_fraud", "priority": "routine",
-     "ref": "Complaint 102/2026", "target": "assigned",
-     "desc": "Several residents received fake KYC and electricity SMS messages.",
-     "evidence": [("SMS export (mmssms.db rows)", "sms_export.csv", lambda: SMS_EXPORT, "Oxygen Forensic 16.1")]},
+    {"title": "Bank KYC phishing campaign (email and SMS)", "category": "financial_fraud", "priority": "routine",
+     "ref": "Complaint 102/2026", "target": "under_examination",
+     "desc": "Several residents received fake KYC emails and SMS messages; one lost Rs 49,999.",
+     "evidence": [("Phishing email from victim's inbox", "URGENT_YONO_blocked.eml", _phishing_email,
+                   "Mail export (hash verified)"),
+                  ("Android SMS database", "mmssms.db", _sms_database, "Oxygen Forensic 16.1")],
+     "runs": [("examiner", ["email", "sqlite", "strings"])],
+     "notes": [("examiner", "Email fails SPF and DMARC; Reply-To and Return-Path point to other domains and the "
+                            "display name impersonates the bank. SMS database shows the victim being asked for an "
+                            "OTP by the same number given in the email (7032119876).")]},
     {"title": "HR data leaked from employee laptop", "category": "data_theft", "priority": "routine",
-     "ref": "Internal INV-07", "target": "intake_verified",
+     "ref": "Internal INV-07", "target": "assigned",
      "desc": "Employee list found on a paste site; laptop collected for examination.",
      "evidence": [("Exported HR spreadsheet", "employees_q3.csv", lambda: HR_EXPORT, "FTK Imager 4.7.1")]},
     {"title": "Fake job offer and registration fee", "category": "financial_fraud", "priority": "routine",
-     "ref": "Complaint 117/2026", "target": "submitted",
+     "ref": "Complaint 117/2026", "target": "under_examination",
      "desc": "Student paid a registration fee after a fake offer letter.",
-     "evidence": [("Offer letter PDF", "offer_letter.pdf", lambda: FAKE_OFFER, "Manual export (hash verified)")]},
+     "evidence": [("Offer letter PDF", "offer_letter.pdf", lambda: FAKE_OFFER, "Manual export (hash verified)"),
+                  ("'Onboarding form' attachment", "Onboarding_Form.docm", _macro_document,
+                   "Manual export (hash verified)")],
+     "runs": [("examiner", ["pdf", "archive", "hex"])]},
     {"title": "Cyberstalking via fake Instagram profiles", "category": "harassment", "priority": "routine",
      "ref": "Complaint 121/2026", "target": "submitted", "desc": "Awaiting device seizure.", "evidence": []},
 ]
