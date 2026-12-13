@@ -170,3 +170,9 @@ def test_tampered_file_is_refused(app, setup):
     assert b"screenshot" not in r.data
     assert AuditEvent.query.filter_by(action="evidence.integrity_failure").count() == 1
     assert verify_chain().ok
+
+
+def test_text_files_recognised():
+    from app.evidence.signatures import detect
+    assert detect(b"!!! ALL YOUR FILES HAVE BEEN ENCRYPTED !!!\r\n", "READ_ME.txt") == ("Plain text", False)
+    assert detect(b"powershell -enc AAAA", "invoice.pdf") == ("Plain text", True)

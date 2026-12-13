@@ -25,7 +25,7 @@
 {% call panel("Details") %}
 <dl class="kv">
   <dt>Entries verified</dt><dd class="mono">{{ report.checked }}</dd>
-  <dt>Head hash</dt><dd class="mono hash-full">{{ report.head_hash }}</dd>
+  <dt>Head hash</dt><dd class="mono hash-full">{{ report.head_hash | seal(20) }}{{ report.head_hash }}</dd>
   <dt>Method</dt><dd>SHA-256 over each entry's canonical JSON plus the previous entry's hash.</dd>
   <dt>On-chain anchor</dt><dd class="muted">The head hash will be anchored on the blockchain in step 7, which also
     makes deleting the newest entries detectable by anyone.</dd>

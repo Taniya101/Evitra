@@ -1,42 +1,59 @@
 {% extends "base.html" %}
 {% from "_macros.html" import panel, table, empty_row %}
 {% from "cases/_status.html" import status as status_badge with context %}
+{% block heading %}Good to see you, {{ current_user.name.split(' ')[0] }}{% endblock %}
 
 {% block content %}
-<div class="stats">
-  <div class="stat"><span class="stat-num">{{ open_total }}</span><span class="stat-label">Open cases</span></div>
-  <div class="stat"><span class="stat-num">{{ counts.get('submitted', 0) }}</span><span class="stat-label">Awaiting intake check</span></div>
-  <div class="stat"><span class="stat-num">{{ counts.get('under_examination', 0) }}</span><span class="stat-label">Under examination</span></div>
-  <div class="stat"><span class="stat-num">{{ counts.get('peer_review', 0) }}</span><span class="stat-label">Awaiting peer review</span></div>
-  <div class="stat"><span class="stat-num">0</span><span class="stat-label">Pending anchor</span></div>
-</div>
+<div class="dash-top">
+  {% call panel("Case pipeline", open_total ~ " open") %}
+  <div class="pipeline">
+    {% for key, label in states.items() %}
+      {% set n = counts.get(key, 0) %}
+      <a class="pipe-row" href="{{ url_for('cases.list_cases', status=key) if current_user.can('cases:view') else '#' }}">
+        <span class="pipe-label">{{ label }}</span>
+        <svg class="pipe-bar" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+          <rect class="pipe-track" x="0" y="0" width="100" height="10" rx="2"/>
+          {% if n %}<rect class="pipe-fill pipe-{{ key }}" x="0" y="0" width="{{ [n / peak * 100, 3] | max | round(1) }}" height="10" rx="2"/>{% endif %}
+        </svg>
+        <span class="pipe-count mono">{{ n }}</span>
+      </a>
+    {% endfor %}
+  </div>
+  {% endcall %}
 
-<div class="cols-2">
-  {% call panel("My queue", queue | length ~ " items") %}
-    {% call table(["Case", "Status", "Next step for you"]) %}
-      {% for c, steps in queue %}
-        <tr>
-          <td class="mono nowrap"><a href="{{ url_for('cases.detail', case_id=c.id) }}">{{ c.case_number }}</a></td>
-          <td>{{ status_badge(c.status) }}</td>
-          <td>{{ steps | map(attribute='label') | join(' · ') }}</td>
-        </tr>
+  <div class="stack">
+    {% call panel("Integrity") %}
+    <dl class="kv kv-compact">
+      <dt>Audit entries</dt><dd class="mono">{{ head.last_id if head else 0 }}</dd>
+      <dt>Chain head</dt><dd class="mono small hash-full">{% if head %}{{ head.last_hash | seal(16) }}{{ head.last_hash[:24] }}…{% else %}—{% endif %}</dd>
+      <dt>Check</dt><dd>{% if current_user.can('audit:read') %}<a href="{{ url_for('audit.verify') }}">Verify the chain now</a>{% else %}<span class="muted">Auditors can verify</span>{% endif %}</dd>
+      <dt>On-chain anchor</dt><dd class="muted">Arrives in step 7</dd>
+    </dl>
+    {% endcall %}
+    {% call panel("By category") %}
+      {% for label, n in categories %}
+        <div class="cat-row"><span>{{ label }}</span><span class="mono">{{ n }}</span></div>
       {% else %}
-        {{ empty_row(3, "Nothing needs your action.") }}
+        <p class="muted small">No cases visible to you yet.</p>
       {% endfor %}
     {% endcall %}
-  {% endcall %}
-
-  {% call panel("Integrity status") %}
-  <dl class="kv">
-    <dt>Audit log entries</dt><dd class="mono">{{ head.last_id if head else 0 }}</dd>
-    <dt>Chain head</dt><dd class="mono hash-full">{{ (head.last_hash[:32] ~ '…') if head else '—' }}</dd>
-    <dt>Chain check</dt>
-    <dd>{% if current_user.can('audit:read') %}<a href="{{ url_for('audit.verify') }}">Verify now</a>{% else %}<span class="muted">Auditors can verify</span>{% endif %}</dd>
-    <dt>Last on-chain anchor</dt><dd><span class="badge badge-neutral">Not configured (step 7)</span></dd>
-    <dt>Analysis mode</dt><dd>Local, deterministic — no AI</dd>
-  </dl>
-  {% endcall %}
+  </div>
 </div>
+
+{% call panel("Needs your action", queue | length ~ (" item" if queue | length == 1 else " items")) %}
+  {% call table(["Case", "Title", "Status", "Next step"]) %}
+    {% for c, steps in queue %}
+      <tr>
+        <td class="mono nowrap"><a href="{{ url_for('cases.detail', case_id=c.id) }}">{{ c.case_number }}</a></td>
+        <td>{{ c.title }}</td>
+        <td>{{ status_badge(c.status) }}</td>
+        <td>{{ steps | map(attribute='label') | join(', ') }}</td>
+      </tr>
+    {% else %}
+      {{ empty_row(4, "You're all caught up. Nothing is waiting on you.") }}
+    {% endfor %}
+  {% endcall %}
+{% endcall %}
 
 {% call panel("Recent activity", "All users" if current_user.can('audit:read') else "Your actions") %}
   {% call table(["#", "Time (UTC)", "Actor", "Action", "Target", "Entry hash"]) %}
@@ -47,7 +64,7 @@
         <td>{{ e.actor_label }}</td>
         <td class="mono">{{ e.action }}</td>
         <td class="mono">{{ e.target }}</td>
-        <td class="mono hash">{{ e.entry_hash[:16] }}…</td>
+        <td class="mono hash"><span class="hash-cell">{{ e.entry_hash | seal(14) }}{{ e.entry_hash[:12] }}…</span></td>
       </tr>
     {% else %}
       {{ empty_row(6, "No activity recorded yet.") }}

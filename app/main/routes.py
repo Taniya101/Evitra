@@ -42,16 +42,21 @@ def dashboard():
 
     # "My queue": open cases where this user has a workflow step to take.
     open_cases = cases_q.filter(Case.status != "closed").order_by(Case.updated_at).limit(200).all()
-    queue = [(c, steps) for c in open_cases if (steps := workflow.available(user, c))][:15]
+    queue = [(c, steps) for c in open_cases
+             if (steps := [t for t in workflow.available(user, c) if not (t.precondition and t.precondition(c))])][:15]
 
     events = AuditEvent.query
     if not user.can("audit:read"):
         events = events.filter(AuditEvent.actor_id == user.id)
     recent = events.order_by(AuditEvent.id.desc()).limit(10).all()
 
+    from ..cases.models import CATEGORIES
+    by_category = dict(cases_q.with_entities(Case.category, db.func.count(Case.id)).group_by(Case.category).all())
     head = db.session.get(AuditHead, 1)
     return _page("dashboard", "main/dashboard.html", counts=counts, queue=queue, recent=recent, head=head,
-                 open_total=sum(v for k, v in counts.items() if k != "closed"))
+                 open_total=sum(v for k, v in counts.items() if k != "closed"),
+                 categories=[(CATEGORIES[k], v) for k, v in sorted(by_category.items(), key=lambda x: -x[1])],
+                 peak=max(counts.values(), default=0))
 
 
 @bp.get("/review")

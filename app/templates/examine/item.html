@@ -12,7 +12,7 @@
       <dt>File</dt><dd>{{ ev.original_filename }}</dd>
       <dt>Size</dt><dd class="mono">{{ ev.size_bytes | filesizeformat }}</dd>
       <dt>Signature</dt><dd>{{ ev.file_signature }}</dd>
-      <dt>SHA-256</dt><dd class="mono hash-full small">{{ ev.sha256 }}</dd>
+      <dt>SHA-256</dt><dd class="mono hash-full small">{{ ev.sha256 | seal(20) }}{{ ev.sha256 }}</dd>
     </dl>
 
     <header class="pane-head">Tools</header>
@@ -65,7 +65,7 @@
           <td>{{ tools[r.tool].label if r.tool in tools else r.tool }}</td>
           <td><span class="badge {{ 'badge-ok' if r.status == 'ok' else 'badge-bad' }}">{{ r.status_label }}</span></td>
           <td class="mono nowrap">{{ r.started_at.strftime('%m-%d %H:%M') }}</td>
-          <td class="mono hash">{{ (r.output_sha256 or '—')[:12] }}</td>
+          <td class="mono hash"><span class="hash-cell">{{ r.output_sha256 | seal(14) }}{{ (r.output_sha256 or '—')[:12] }}</span></td>
           <td>{{ r.run_by.name }}</td>
         </tr>
       {% else %}
@@ -100,8 +100,8 @@
       <dt>Tool</dt><dd class="mono small">{{ selected.tool }}</dd>
       <dt>Version</dt><dd class="mono small">{{ selected.tool_version }}</dd>
       <dt>Settings</dt><dd class="mono small">{{ selected.parameters }}</dd>
-      <dt>Input SHA-256</dt><dd class="mono small hash-full">{{ selected.input_sha256 }}</dd>
-      <dt>Output SHA-256</dt><dd class="mono small hash-full">{{ selected.output_sha256 or '—' }}</dd>
+      <dt>Input SHA-256</dt><dd class="mono small hash-full">{{ selected.input_sha256 | seal(14) }}{{ selected.input_sha256 }}</dd>
+      <dt>Output SHA-256</dt><dd class="mono small hash-full">{{ selected.output_sha256 | seal(14) }}{{ selected.output_sha256 or '—' }}</dd>
       <dt>Started (UTC)</dt><dd class="mono small">{{ selected.started_at.strftime('%Y-%m-%d %H:%M:%S') }}</dd>
       <dt>Duration</dt><dd class="mono small">{{ selected.duration_ms }} ms</dd>
       <dt>Run by</dt><dd class="small">{{ selected.run_by.name }} ({{ selected.run_by_role }})</dd>

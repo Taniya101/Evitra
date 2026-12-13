@@ -30,7 +30,7 @@ rejects it. Each entry stores the hash of the previous one, so any change breaks
         </td>
         <td class="mono">{{ e.ip or '—' }}</td>
         <td class="details">{% for k, v in e.details | details_items %}<span class="detail-pair"><span class="muted">{{ k }}:</span> {{ v }}</span>{% endfor %}</td>
-        <td class="mono hash" title="{{ e.entry_hash }}">{{ e.entry_hash[:16] }}…</td>
+        <td class="mono hash" title="{{ e.entry_hash }}"><span class="hash-cell">{{ e.entry_hash | seal(14) }}{{ e.entry_hash[:16] }}…</span></td>
       </tr>
     {% else %}
       {{ empty_row(9, "No events match.") }}

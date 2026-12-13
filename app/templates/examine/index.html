@@ -15,7 +15,7 @@ its intake SHA-256 before each run.</div>
         <td class="mono nowrap">{{ e.label }}</td>
         <td>{{ e.description }}<br><span class="muted small">{{ e.file_signature }}</span></td>
         <td>{{ status_badge(e.case.status) }}</td>
-        <td class="mono hash" title="{{ e.sha256 }}">{{ e.sha256[:16] }}…</td>
+        <td class="mono hash" title="{{ e.sha256 }}"><span class="hash-cell">{{ e.sha256 | seal }}{{ e.sha256[:16] }}…</span></td>
         <td class="mono">{{ e.runs.count() }}</td>
         <td><a class="btn btn-small {{ 'btn-primary' if can_run(current_user, e) }}" href="{{ url_for('examine.item', evidence_id=e.id) }}">{{ 'Examine' if can_run(current_user, e) else 'View' }}</a></td>
       </tr>
