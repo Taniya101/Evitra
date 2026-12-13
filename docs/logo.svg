@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="EviTra">
+  <!-- An "E" built from hash-fingerprint cells. The final cell is integrity teal: verified. -->
+  <rect width="32" height="32" rx="7" fill="#1E2630"/>
+  <rect x="8.40" y="2.90" width="4.2" height="4.2" rx="1.1" fill="#8B7CFF"/>
+  <rect x="13.90" y="2.90" width="4.2" height="4.2" rx="1.1" fill="#8B7CFF"/>
+  <rect x="19.40" y="2.90" width="4.2" height="4.2" rx="1.1" fill="#8B7CFF"/>
+  <rect x="8.40" y="8.40" width="4.2" height="4.2" rx="1.1" fill="#8B7CFF"/>
+  <rect x="8.40" y="13.90" width="4.2" height="4.2" rx="1.1" fill="#8B7CFF"/>
+  <rect x="13.90" y="13.90" width="4.2" height="4.2" rx="1.1" fill="#8B7CFF"/>
+  <rect x="8.40" y="19.40" width="4.2" height="4.2" rx="1.1" fill="#8B7CFF"/>
+  <rect x="8.40" y="24.90" width="4.2" height="4.2" rx="1.1" fill="#8B7CFF"/>
+  <rect x="13.90" y="24.90" width="4.2" height="4.2" rx="1.1" fill="#8B7CFF"/>
+  <rect x="19.40" y="24.90" width="4.2" height="4.2" rx="1.1" fill="#3DD9A4"/>
+</svg>

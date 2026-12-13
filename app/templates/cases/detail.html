@@ -37,7 +37,7 @@
             <td class="ev-desc">{{ e.description }}<br><span class="muted small">{{ e.original_filename }} · {{ e.imaging_tool }}</span></td>
             <td class="mono nowrap">{{ e.size_bytes | filesizeformat }}</td>
             <td class="mono small hash-list">
-              <span title="{{ e.sha256 }}">SHA-256 {{ e.sha256[:12] }}…</span>
+              <span title="{{ e.sha256 }}" class="hash-cell">{{ e.sha256 | seal(14) }}SHA-256 {{ e.sha256[:12] }}…</span>
               <span title="{{ e.sha1 }}">SHA-1 {{ e.sha1[:12] }}…</span>
               <span title="{{ e.md5 }}">MD5 {{ e.md5[:12] }}…</span>
             </td>

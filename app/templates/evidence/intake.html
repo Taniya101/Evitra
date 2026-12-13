@@ -26,7 +26,7 @@
         <td class="mono nowrap"><a href="{{ url_for('cases.detail', case_id=e.case_id) }}">{{ e.label }}</a></td>
         <td>{{ e.description }}</td>
         <td class="mono nowrap">{{ e.size_bytes | filesizeformat }}</td>
-        <td class="mono hash" title="{{ e.sha256 }}">{{ e.sha256[:16] }}…</td>
+        <td class="mono hash" title="{{ e.sha256 }}"><span class="hash-cell">{{ e.sha256 | seal }}{{ e.sha256[:16] }}…</span></td>
         <td>{{ e.file_signature }}</td>
         <td class="mono nowrap">{{ e.submitted_at.strftime('%Y-%m-%d %H:%M') }}</td>
       </tr>

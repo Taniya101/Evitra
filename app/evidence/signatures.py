@@ -33,4 +33,18 @@ def detect(head: bytes, filename: str) -> tuple[str, bool]:
             return description, bool(ext) and ext not in extensions
     if len(head) >= 8 and head[4:8] == b"ftyp":
         return "MP4/MOV video", ext not in {"mp4", "mov", "m4a", "3gp", "heic"}
+    if head and _looks_like_text(head):
+        return "Plain text", ext not in TEXT_EXTENSIONS and ext != ""
     return "Unknown / raw data", False
+
+
+TEXT_EXTENSIONS = {"txt", "csv", "log", "json", "xml", "html", "htm", "md", "eml", "ini", "cfg", "yaml", "yml",
+                   "ps1", "bat", "sh", "py", "js", "vbs"}
+
+
+def _looks_like_text(head: bytes) -> bool:
+    try:
+        text = head.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return all(ch.isprintable() or ch in "\r\n\t" for ch in text)

@@ -36,6 +36,7 @@ def create_app(env: str | None = None) -> Flask:
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     logging.basicConfig(level=logging.DEBUG if app.debug else logging.INFO)
+    logging.getLogger("PIL").setLevel(logging.INFO)          # image library debug output is noise
 
     db.init_app(app)
     migrate.init_app(app, db)
@@ -62,7 +63,11 @@ def create_app(env: str | None = None) -> Flask:
     from .audit.cli import register_cli as register_audit_cli
     app.add_template_filter(details_items, "details_items")
     app.add_template_filter(json.loads, "fromjson")
+    from .seal import seal
+    app.add_template_filter(seal, "seal")
     register_audit_cli(app)
+    from .demo import register_cli as register_demo_cli
+    register_demo_cli(app)
 
     # Register every table with SQLAlchemy / migrations.
     from .analysis import models as _analysis_models  # noqa: F401

@@ -1,8 +1,12 @@
-# EviTra
+<p align="center"><img src="docs/logo.svg" width="72" alt="EviTra logo"></p>
 
-![CI](https://github.com/Taniya101/evitra/actions/workflows/ci.yml/badge.svg)
+<h1 align="center">EviTra</h1>
 
-**Digital evidence examination with a verifiable chain of custody.**
+<p align="center"><strong>Evidence examination with a chain of custody you can prove.</strong></p>
+
+<p align="center"><img src="https://github.com/Taniya101/evitra/actions/workflows/ci.yml/badge.svg" alt="CI"></p>
+
+![EviTra dashboard](docs/screenshots/dashboard.png)
 
 EviTra examines working copies of digital evidence with local, deterministic forensic tools,
 records every action in a tamper-evident audit log, and anchors integrity proofs on a public
@@ -12,6 +16,36 @@ blockchain so anyone can verify them without trusting EviTra's server.
 - **Integrity you can prove.** Browser + server hashing, acquisition-hash check, Merkle-batched anchors.
 - **Built for the courtroom.** Aligned with ACPO principles, ISO/IEC 27037 and the Section 63
   certificate requirements of the Bharatiya Sakshya Adhiniyam, 2023.
+
+## Who it's for
+
+Commercial suites like Magnet AXIOM and EnCase are powerful and expensive. EviTra is aimed at the gap
+they leave: **small cyber cells, college forensics labs and independent examiners** who need a free,
+self-hosted way to keep a provable chain of custody, run reproducible first-pass analysis safely, and
+prepare hash data for a **Section 63 (Bharatiya Sakshya Adhiniyam) certificate**.
+
+## Screenshots
+
+| Sign in | A case through the workflow |
+|---|---|
+| ![Sign in](docs/screenshots/sign-in.png) | ![Case](docs/screenshots/case.png) |
+| **Sandboxed examination (error level analysis)** | **Audit chain verification** |
+| ![Examination](docs/screenshots/examination-ela.png) | ![Audit](docs/screenshots/audit-verify.png) |
+
+Every hash has a small colour **fingerprint seal** beside it, so matching values can be spotted at a
+glance without reading 64 characters. The logo is built from the same cells; its last cell is the
+"integrity verified" teal.
+
+## Try it with demo data
+
+```bash
+flask --app wsgi db upgrade
+flask --app wsgi seed-demo        # fills an EMPTY database with fictional cases, users and evidence
+```
+
+The demo cases (UPI fraud, sextortion, ransomware, phishing SMS, data leak, job scam) are entirely
+fictional, but go through the real code paths: evidence is hashed and encrypted, tools run in the
+sandbox, and every step is in the audit chain. The command prints each demo account's 2FA key.
 
 📄 Full architecture, roles, workflow and threat model: **[DESIGN.md](DESIGN.md)**
 🔒 Security policy: **[SECURITY.md](SECURITY.md)**
@@ -26,6 +60,7 @@ blockchain so anyone can verify them without trusting EviTra's server.
 | 4 | Evidence intake and encryption | ✅ Done |
 | 4.5 | Hardening — no plaintext temp files, account recovery, key rotation, ASVS mapping | ✅ Done |
 | 5 | Sandboxed analysis tools, reproduction, examiner notes | ✅ Done |
+| 5.5 | Visual identity, logo, hash fingerprint seals, demo data | ✅ Done |
 | 6 | Reports, peer review, disposal | ⏳ Next |
 | 7 | Blockchain anchoring | — |
 | 8 | Receipts and public Verify page | — |
@@ -132,4 +167,4 @@ See [`.env.example`](.env.example). In production the app refuses to start witho
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). Fonts: IBM Plex (SIL Open Font License). Icons: Lucide (ISC).

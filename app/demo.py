@@ -1,0 +1,278 @@
+"""`flask seed-demo` — fill an EMPTY database with realistic, entirely fictional cases.
+
+Everything is synthetic: names, phone numbers, UPI IDs, wallets and files are
+invented for demonstration (IP addresses use documentation ranges). The data
+goes through the same code paths as real use — evidence is hashed, encrypted
+and checked against its acquisition hash, tools run in the sandbox, every step
+is written to the audit chain — so the demo shows the real system working.
+"""
+import hashlib
+import io
+import secrets
+
+import click
+import pyotp
+from flask import Flask, current_app
+
+from . import audit, crypto
+from .analysis.models import AnalysisRun, ExaminerNote
+from .analysis.sandbox import run_tool
+from .analysis.tools import TOOLS
+from .auth.models import User
+from .auth.passwords import hash_password, password_problems
+from .cases import workflow
+from .cases.models import Case, CaseAssignment
+from .evidence import signatures, storage
+from .evidence.models import Evidence
+from .extensions import db
+from .timeutil import utcnow
+
+PEOPLE = [
+    ("admin", "Priya Nair", "admin"),
+    ("officer", "Insp. Ravi Kumar", "officer"),
+    ("custodian", "Anita Rao", "custodian"),
+    ("examiner", "Taniya", "examiner"),
+    ("examiner2", "Arjun Mehta", "examiner"),
+    ("reviewer", "Imran Shaikh", "reviewer"),
+    ("auditor", "Meera Iyer", "auditor"),
+]
+
+
+# ---------------------------------------------------------------- synthetic evidence
+
+def _edited_screenshot() -> bytes:
+    from PIL import ExifTags, Image, ImageDraw
+    img = Image.new("RGB", (540, 960), (246, 247, 251))
+    d = ImageDraw.Draw(img)
+    d.rectangle((0, 0, 540, 120), fill=(98, 52, 196))
+    d.rectangle((40, 200, 500, 260), fill=(230, 233, 240))
+    d.rectangle((40, 300, 500, 420), fill=(255, 255, 255), outline=(220, 220, 230))
+    d.rectangle((40, 460, 500, 520), fill=(62, 179, 120))
+    exif = img.getexif()
+    exif[0x010F], exif[0x0110], exif[0x0132] = "Apple", "iPhone 13", "2026:11:28 21:14:09"
+    exif[ExifTags.IFD.GPSInfo] = {1: "N", 2: (17.0, 26.0, 51.1), 3: "E", 4: (78.0, 26.0, 33.8)}
+    first = io.BytesIO()
+    img.save(first, "JPEG", quality=92, exif=exif)
+    # Simulate the edit: paste a separately compressed patch over the "amount" field.
+    edited = Image.open(io.BytesIO(first.getvalue())).convert("RGB")
+    patch = Image.new("RGB", (260, 70), (255, 255, 255))
+    ImageDraw.Draw(patch).rectangle((10, 15, 240, 55), fill=(30, 30, 40))
+    pb = io.BytesIO()
+    patch.save(pb, "JPEG", quality=55)
+    edited.paste(Image.open(io.BytesIO(pb.getvalue())), (140, 325))
+    out = io.BytesIO()
+    edited.save(out, "JPEG", quality=92, exif=exif)
+    return out.getvalue()
+
+
+CHAT_EXPORT = """WhatsApp Chat with +91 98480 12345 (exported)
+28/11/2026, 20:41 - Unknown: hi dear, i have ur private pics. pay or i send to ur family
+28/11/2026, 20:43 - Unknown: send 15000 to quickpay.helpdesk@oksbi within 1 hour
+28/11/2026, 20:47 - Unknown: or bitcoin bc1q9vza2e8x573nczrlzms0wvx3gsqjx7vavgkx0l
+28/11/2026, 20:52 - Unknown: proof here https://drive-share.example/v/8f2k1
+28/11/2026, 21:03 - Unknown: last warning. contact backup id mr.recovery@ybl
+""".encode()
+
+RANSOM_NOTE = ("!!! ALL YOUR FILES HAVE BEEN ENCRYPTED !!!\r\n\r\nYour patient records, images and backups are "
+               "encrypted with military grade crypto.\r\nTo decrypt your files you must pay 0.5 bitcoin to:\r\n"
+               "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh\r\n\r\nDownload Tor Browser and visit our portal. "
+               "Your private key will be deleted in 72 hours.\r\nContact: decryptor-support@onionmail.example\r\n"
+               ).encode()
+
+FAKE_DROPPER = (b"MZ\x90\x00\x03\x00\x00\x00" + b"\x00" * 56 + b"This program cannot be run in DOS mode.\r\n" +
+                b"UPX0\x00\x00UPX1\x00\x00UPX!" +
+                b"\x00VirtualAllocEx\x00WriteProcessMemory\x00CreateRemoteThread\x00" +
+                b"powershell -w hidden -enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQA\x00" +
+                b"http://203.0.113.77/payload.bin\x00" + bytes(range(256)) * 64)
+
+SMS_EXPORT = """address,date,body
+VK-SBIINB,2026-12-02 09:12,Dear customer your SBI YONO account will be blocked today. Update PAN: https://sbi-kyc-update.example/login
+AX-HDFCBK,2026-12-02 11:40,HDFC: Rs 49,999 debited. If not you call 7032119876 immediately
+JD-ELECTR,2026-12-03 18:05,Your electricity will be disconnected tonight. Call officer 9123456780 or pay at bills.tsspdcl-online.example
+""".encode()
+
+HR_EXPORT = ("employee_id,name,pan_last4,salary_band,email\n" +
+             "".join(f"E{1000 + i},Employee {i},{(i * 37) % 9000 + 1000},B{i % 5},emp{i}@company.example\n"
+                     for i in range(1, 400))).encode()
+
+FAKE_OFFER = (b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n1 0 obj << /Type /Catalog >> endobj\n"
+              b"BT (Congratulations! Selected for Data Entry role. Pay registration fee Rs 2,499 to "
+              b"hr.onboarding@okicici and email documents to careers-desk@hire-now.example) ET\n%%EOF\n")
+
+
+CASES = [
+    {"title": "Altered UPI payment screenshot", "category": "financial_fraud", "priority": "urgent",
+     "ref": "FIR 412/2026, Cyberabad", "target": "under_examination",
+     "desc": "Victim reports the seller sent a payment screenshot showing Rs 48,000; bank shows no credit.",
+     "evidence": [("Payment screenshot from victim's iPhone", "IMG_2041.jpg", _edited_screenshot,
+                   "Cellebrite UFED 7.69")],
+     "runs": [("examiner", ["metadata", "ela", "strings"])],
+     "notes": [("examiner", "Opened IMG_2041.jpg. EXIF intact: iPhone 13, 28 Nov 21:14, GPS near Kukatpally. "
+                            "ELA shows a sharply bounded block over the amount field — consistent with a "
+                            "pasted, separately compressed patch. Requesting the bank statement to confirm.")]},
+    {"title": "Sextortion messages via WhatsApp", "category": "harassment", "priority": "urgent",
+     "ref": "Complaint 88/2026", "target": "peer_review",
+     "desc": "Victim received threats demanding payment. Chat exported from victim's phone.",
+     "evidence": [("WhatsApp chat export", "chat_export.txt", lambda: CHAT_EXPORT, "Magnet ACQUIRE 2.71")],
+     "runs": [("examiner", ["strings", "yara"]), ("reviewer", ["strings"])],
+     "notes": [("examiner", "Strings tool extracted 2 UPI IDs (oksbi, ybl), 1 Bitcoin address, 1 phone number "
+                            "and 1 URL. Recommend requests to NPCI/banks for the UPI handles.")]},
+    {"title": "Ransomware at a diagnostic clinic", "category": "cyber_intrusion", "priority": "urgent",
+     "ref": "Incident IR-2026-031", "target": "report_approved",
+     "desc": "Reception PC files encrypted; ransom note and a suspicious executable recovered.",
+     "evidence": [("Ransom note from desktop", "READ_ME_NOW.txt", lambda: RANSOM_NOTE, "FTK Imager 4.7.1"),
+                  ("Suspicious executable from %TEMP%", "svch0st.exe", lambda: FAKE_DROPPER, "FTK Imager 4.7.1")],
+     "runs": [("examiner", ["yara", "entropy", "strings"]), ("reviewer", ["yara"])],
+     "notes": [("examiner", "YARA flags UPX packing, process-injection APIs and an encoded PowerShell command "
+                            "in svch0st.exe; ransom note matches the ransom-note rule. C2 candidate "
+                            "203.0.113.77 (documentation range in this demo).")]},
+    {"title": "Bank KYC phishing SMS campaign", "category": "financial_fraud", "priority": "routine",
+     "ref": "Complaint 102/2026", "target": "assigned",
+     "desc": "Several residents received fake KYC and electricity SMS messages.",
+     "evidence": [("SMS export (mmssms.db rows)", "sms_export.csv", lambda: SMS_EXPORT, "Oxygen Forensic 16.1")]},
+    {"title": "HR data leaked from employee laptop", "category": "data_theft", "priority": "routine",
+     "ref": "Internal INV-07", "target": "intake_verified",
+     "desc": "Employee list found on a paste site; laptop collected for examination.",
+     "evidence": [("Exported HR spreadsheet", "employees_q3.csv", lambda: HR_EXPORT, "FTK Imager 4.7.1")]},
+    {"title": "Fake job offer and registration fee", "category": "financial_fraud", "priority": "routine",
+     "ref": "Complaint 117/2026", "target": "submitted",
+     "desc": "Student paid a registration fee after a fake offer letter.",
+     "evidence": [("Offer letter PDF", "offer_letter.pdf", lambda: FAKE_OFFER, "Manual export (hash verified)")]},
+    {"title": "Cyberstalking via fake Instagram profiles", "category": "harassment", "priority": "routine",
+     "ref": "Complaint 121/2026", "target": "submitted", "desc": "Awaiting device seizure.", "evidence": []},
+]
+
+
+# ---------------------------------------------------------------- helpers
+
+def _add_evidence(case, submitter, description, filename, data, tool) -> Evidence:
+    stored = storage.store_encrypted(io.BytesIO(data), current_app.config["EVIDENCE_DIR"])
+    description_sig, mismatch = signatures.detect(stored.head, filename)
+    n = (db.session.query(db.func.max(Evidence.item_number)).filter_by(case_id=case.id).scalar() or 0) + 1
+    ev = Evidence(case_id=case.id, item_number=n, description=description, original_filename=filename,
+                  size_bytes=stored.size, md5=stored.md5, sha1=stored.sha1, sha256=stored.sha256,
+                  client_sha256=stored.sha256, acquisition_algorithm="sha256", acquisition_hash=stored.sha256,
+                  imaging_tool=tool, acquired_at=utcnow(), stored_name=stored.stored_name,
+                  key_wrapped=crypto.encrypt(stored.key.hex(), f"evidence:{stored.stored_name}"),
+                  file_signature=(description_sig + (" — extension mismatch" if mismatch else ""))[:80],
+                  submitted_by_id=submitter.id, status="hash_verified")
+    db.session.add(ev)
+    db.session.commit()
+    audit.record("evidence.received", f"case:{case.id}", actor=submitter, item=ev.label,
+                 evidence=f"evidence:{ev.id}", sha256=ev.sha256, size=ev.size_bytes, demo="yes")
+    return ev
+
+
+def _run(ev, user, tool, data):
+    import json
+    result = run_tool(tool, data, filename=ev.original_filename)
+    output = json.dumps(result.output, sort_keys=True, separators=(",", ":"), ensure_ascii=False) \
+        if result.output is not None else None
+    run = AnalysisRun(evidence_id=ev.id, tool=tool, tool_version=TOOLS[tool].version()[:120], parameters="{}",
+                      input_sha256=ev.sha256, status=result.status, output=output,
+                      output_sha256=hashlib.sha256(output.encode()).hexdigest() if output else None,
+                      error=result.error[:500] or None,
+                      sandbox=json.dumps(result.layers, sort_keys=True, separators=(",", ":")),
+                      duration_ms=result.duration_ms, run_by_id=user.id, run_by_role=user.role)
+    db.session.add(run)
+    db.session.commit()
+    audit.record("analysis.run", f"case:{ev.case_id}", actor=user, evidence=f"evidence:{ev.id}", run=run.id,
+                 tool=tool, status=run.status, output_sha256=run.output_sha256 or "")
+
+
+def _step(case, user, name):
+    t = workflow.apply(user, case, name)
+    db.session.commit()
+    audit.record("case.transition", f"case:{case.id}", actor=user, step=t.name, to=t.target)
+
+
+ORDER = ["submitted", "intake_verified", "assigned", "under_examination", "peer_review", "report_approved"]
+
+
+# ---------------------------------------------------------------- command
+
+def register_cli(app: Flask) -> None:
+    @app.cli.command("seed-demo")
+    @click.option("--password", help="Password for every demo account (prompted if omitted)")
+    def seed_demo(password: str | None):
+        """Fill an EMPTY database with fictional demo cases and users."""
+        if app.config.get("EVITRA_ENV") == "production":
+            raise click.ClickException("Refusing to seed demo data in production.")
+        if User.query.first() is not None:
+            raise click.ClickException("The database already has users. Demo data only goes into an empty database.")
+        password = password or click.prompt("Password for all demo accounts", hide_input=True,
+                                            confirmation_prompt=True)
+        problems = password_problems(password)
+        if problems:
+            raise click.ClickException(" ".join(problems))
+
+        users, secrets_out = {}, []
+        for key, name, role in PEOPLE:
+            u = User(email=f"{key}@demo.evitra.example", name=name, role=role,
+                     password_hash=hash_password(password))
+            db.session.add(u)
+            db.session.flush()
+            secret = pyotp.random_base32()
+            u.totp_secret_enc = crypto.encrypt(secret, f"totp:{u.id}")
+            users[key] = u
+            secrets_out.append((u.email, role, secret))
+        db.session.commit()
+        for u in users.values():
+            audit.record("user.created_demo", f"user:{u.id}", role=u.role)
+
+        for spec in CASES:
+            officer, custodian = users["officer"], users["custodian"]
+            examiner, reviewer = users["examiner"], users["reviewer"]
+            case = Case(case_number="TMP-" + secrets.token_hex(8), title=spec["title"], category=spec["category"],
+                        priority=spec["priority"], external_ref=spec["ref"], description=spec["desc"],
+                        requested_by_id=officer.id, status="submitted")
+            db.session.add(case)
+            db.session.flush()
+            case.case_number = f"EVT-{case.created_at.year}-{case.id:05d}"
+            db.session.commit()
+            audit.record("case.created", f"case:{case.id}", actor=officer, case_number=case.case_number, demo="yes")
+
+            items = [(_add_evidence(case, officer, d, f, make(), t), make) for d, f, make, t in spec["evidence"]]
+            target = ORDER.index(spec["target"])
+            if target >= 1:
+                _step(case, custodian, "verify_intake")
+            if target >= 2:
+                for role_on_case, person in (("examiner", examiner), ("reviewer", reviewer)):
+                    db.session.add(CaseAssignment(case_id=case.id, user_id=person.id, role_on_case=role_on_case,
+                                                  assigned_by_id=custodian.id))
+                db.session.commit()
+                db.session.refresh(case)
+                audit.record("case.assigned", f"case:{case.id}", actor=custodian, examiner=f"user:{examiner.id}",
+                             reviewer=f"user:{reviewer.id}")
+                _step(case, custodian, "assign")
+            if target >= 3:
+                _step(case, examiner, "start_examination")
+                for who, tools in spec.get("runs", []):
+                    if who == "examiner":
+                        for ev, make in items:
+                            data = make()
+                            for tool in tools:
+                                _run(ev, examiner, tool, data)
+                for who, text in spec.get("notes", []):
+                    ev = items[0][0]
+                    note = ExaminerNote(evidence_id=ev.id, author_id=users[who].id, body=text,
+                                        body_sha256=hashlib.sha256(text.encode()).hexdigest())
+                    db.session.add(note)
+                    db.session.commit()
+                    audit.record("note.added", f"case:{case.id}", actor=users[who], note=note.id)
+            if target >= 4:
+                _step(case, examiner, "submit_for_review")
+                for who, tools in spec.get("runs", []):
+                    if who == "reviewer":
+                        for ev, make in items:
+                            data = make()
+                            for tool in tools:
+                                _run(ev, reviewer, tool, data)
+            if target >= 5:
+                _step(case, reviewer, "approve_report")
+            click.echo(f"  {case.case_number}  {workflow.STATES[case.status]:<20} {case.title}")
+
+        click.echo("\nDemo accounts (all fictional). Add each 2FA key to an authenticator app:")
+        for email, role, secret in secrets_out:
+            click.echo(f"  {role:<10} {email:<32} 2FA key: {secret}")
+        click.echo("\nAll accounts use the password you entered.")

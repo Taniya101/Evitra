@@ -225,5 +225,7 @@ def test_auditor_cannot_change_anything(team):
 def test_dashboard_queue_shows_next_step(team):
     users, c = team
     case = _create_case(c["officer"])
+    assert case.case_number not in c["custodian"].get("/").data.decode()   # nothing to do without evidence
+    upload_evidence(c["officer"], case.id)
     html = c["custodian"].get("/").data.decode()
     assert case.case_number in html and "Mark intake verified" in html
