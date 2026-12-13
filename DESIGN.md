@@ -92,6 +92,11 @@ Every transition is an audit event. Invalid transitions are rejected by the serv
 | Working copy disposed → Closed | Evidence custodian | — |
 
 Assignments can change until the report goes to peer review; after that they are frozen.
+
+Irreversible or binding steps (approving a report, disposal, closing) need an explicit confirmation that
+states the consequence; the server rejects the step without it. A step whose precondition isn't met is
+shown disabled with the reason and a link to fix it. **Disposal crypto-shreds every working copy**: the
+wrapped key is erased and the encrypted file deleted, while hashes and analysis results remain.
 Reassignment never deletes the old assignment — it is ended, so the history of who had access remains.
 
 ### Who can see a case

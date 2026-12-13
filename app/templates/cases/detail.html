@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% from "_macros.html" import panel, table, empty_row %}
 {% from "cases/_status.html" import status as status_badge with context %}
 {% block title %}{{ case.case_number }}{% endblock %}
@@ -45,7 +46,7 @@
             <td class="small {{ 'prio-urgent' if 'mismatch' in (e.file_signature or '') }}">{{ e.file_signature }}</td>
             <td>
               {% if can_download(e) %}
-                <a class="btn btn-small" href="{{ url_for('evidence.download', evidence_id=e.id) }}">Download</a>
+                <a class="btn btn-small" href="{{ url_for('evidence.download', evidence_id=e.id) }}" aria-label="Download working copy {{ e.label }}">{{ icon('download') }}Download</a>
               {% else %}<span class="badge">{{ e.status_label }}</span>{% endif %}
             </td>
           </tr>
@@ -54,7 +55,7 @@
         {% endfor %}
       {% endcall %}
       {% if can_submit %}
-        <div class="panel-actions"><a class="btn btn-primary" href="{{ url_for('evidence.submit', case_id=case.id) }}">Submit evidence</a></div>
+        <div class="panel-actions"><a class="btn btn-primary" href="{{ url_for('evidence.submit', case_id=case.id) }}">{{ icon('plus') }}Submit evidence</a></div>
       {% endif %}
     {% endcall %}
 
@@ -76,21 +77,37 @@
   </div>
 
   <div class="stack">
-    {% call panel("Your actions") %}
-      {% for t in actions %}
-        <form method="post" action="{{ url_for('cases.transition', case_id=case.id, name=t.name) }}" class="action-form">
+    {% call panel("Next steps") %}
+      {% for t, blocked in actions %}
+        <form method="post" action="{{ url_for('cases.transition', case_id=case.id, name=t.name) }}" class="action-form" data-pending="Saving…">
           {{ transition_form.csrf_token }}
           {% if t.needs_reason %}
-            <label class="muted small">Reason (recorded in the audit log)
-              {{ transition_form.reason(class_='input', rows=3, required=True) }}</label>
+            <label class="muted small">Reason for returning it (recorded in the audit log)
+              {{ transition_form.reason(class_='input', rows=3, required=True, minlength=10) }}</label>
           {% endif %}
-          <button class="btn {{ 'btn-danger' if t.style == 'danger' else 'btn-primary' }}" type="submit">{{ t.label }}</button>
+          {% if t.confirm and not blocked %}
+            <label class="confirm-box">
+              <input type="checkbox" name="confirmed" value="yes" required>
+              <span>{{ t.confirm }}</span>
+            </label>
+          {% endif %}
+          <button class="btn {{ 'btn-danger' if t.style == 'danger' else 'btn-primary' }} btn-block"
+                  type="submit" {% if blocked %}disabled aria-describedby="why-{{ t.name }}"{% endif %}>{{ t.label }}</button>
+          {% if blocked %}
+            <p class="blocked-hint small" id="why-{{ t.name }}">{{ icon('alert') }}<span>{{ blocked }}
+              {% if t.fix_hint == 'evidence' and can_submit %}<a href="{{ url_for('evidence.submit', case_id=case.id) }}">Submit evidence</a>{% endif %}
+              {% if t.fix_hint == 'assignments' %}Use <a href="#assignments">Assignments</a> below.{% endif %}</span></p>
+          {% endif %}
         </form>
       {% else %}
-        <p class="muted">No workflow steps are available to you on this case right now.</p>
+        <p class="muted small">Nothing is waiting on you for this case.</p>
       {% endfor %}
+      {% if case.evidence and (current_user.can('evidence:analyse') or current_user.can('reports:review') or current_user.can('reports:read')) %}
+        <a class="btn btn-block" href="{{ url_for('examine.item', evidence_id=case.evidence[0].id) }}">{{ icon('examine') }}Open in examination</a>
+      {% endif %}
     {% endcall %}
 
+    <div id="assignments"></div>
     {% call panel("Assignments", "Four-eyes rule") %}
     <dl class="kv">
       <dt>Examiner</dt><dd>{{ case.assignee('examiner').name if case.assignee('examiner') else '—' }}</dd>
@@ -101,7 +118,7 @@
         {{ assign_form.csrf_token }}
         <label>{{ assign_form.examiner.label.text }} {{ assign_form.examiner(class_='input') }}</label>
         <label>{{ assign_form.reviewer.label.text }} {{ assign_form.reviewer(class_='input') }}</label>
-        <div><button class="btn" type="submit">Save assignments</button></div>
+        <div><button class="btn" type="submit">{{ icon('admin') }}Save assignments</button></div>
         <p class="muted small">Only active users with 2FA appear. The reviewer must be a different person.</p>
       </form>
     {% endif %}

@@ -7,7 +7,7 @@
 {% block content %}
 <div class="cols-3-1">
   {% call panel("Working copy", "Max " ~ (config.MAX_CONTENT_LENGTH // 1024 // 1024) ~ " MB") %}
-  <form method="post" enctype="multipart/form-data" class="form" id="evidence-form" novalidate>
+  <form method="post" enctype="multipart/form-data" class="form" id="evidence-form" data-pending="Uploading and verifying…" novalidate>
     {{ form.csrf_token }}
     {{ form.client_sha256 }}
     {{ field(form.description, autofocus=True) }}

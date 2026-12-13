@@ -61,7 +61,8 @@ sandbox, and every step is in the audit chain. The command prints each demo acco
 | 4.5 | Hardening — no plaintext temp files, account recovery, key rotation, ASVS mapping | ✅ Done |
 | 5 | Sandboxed analysis tools, reproduction, examiner notes | ✅ Done |
 | 5.5 | Visual identity, logo, hash fingerprint seals, demo data | ✅ Done |
-| 6 | Reports, peer review, disposal | ⏳ Next |
+| 5.6 | Five more tools (hex, email, PDF, archive, SQLite), button system, confirmations, crypto-shredding at disposal | ✅ Done |
+| 6 | Reports, Section 63 data, PDF export | ⏳ Next |
 | 7 | Blockchain anchoring | — |
 | 8 | Receipts and public Verify page | — |
 | 9 | Hardening and polish | — |

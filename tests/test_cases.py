@@ -28,7 +28,9 @@ def _create_case(client) -> Case:
     return db.session.get(Case, case_id)
 
 
-def _step(client, case, name, **data):
+def _step(client, case, name, confirmed=True, **data):
+    if confirmed:
+        data.setdefault("confirmed", "yes")
     return client.post(f"/cases/{case.id}/transition/{name}", data=data)
 
 
@@ -229,3 +231,39 @@ def test_dashboard_queue_shows_next_step(team):
     upload_evidence(c["officer"], case.id)
     html = c["custodian"].get("/").data.decode()
     assert case.case_number in html and "Mark intake verified" in html
+
+
+def test_irreversible_steps_need_confirmation(team):
+    users, c = team
+    case = _create_case(c["officer"])
+    _run_to(c, users, case, "report_approved")
+    _step(c["custodian"], case, "dispose", confirmed=False)
+    assert _status(case) == "report_approved"
+    _step(c["custodian"], case, "dispose")
+    assert _status(case) == "disposed"
+
+
+def test_blocked_step_explains_why(team):
+    users, c = team
+    case = _create_case(c["officer"])
+    html = c["custodian"].get(f"/cases/{case.id}").data.decode()
+    assert "disabled" in html and "Add at least one evidence item" in html
+
+
+def test_disposal_crypto_shreds_working_copies(app, team):
+    import os
+
+    from app.evidence.models import Evidence
+    users, c = team
+    case = _create_case(c["officer"])
+    _run_to(c, users, case, "report_approved")
+    ev = Evidence.query.filter_by(case_id=case.id).one()
+    path = os.path.join(app.config["EVIDENCE_DIR"], ev.stored_name)
+    assert os.path.exists(path)
+    _step(c["custodian"], case, "dispose")
+    db.session.refresh(ev)
+    assert ev.status == "disposed" and ev.key_wrapped is None and ev.stored_name is None
+    assert not os.path.exists(path)
+    assert ev.sha256                                   # the record of what was examined remains
+    assert AuditEvent.query.filter_by(action="evidence.crypto_shredded").count() == 1
+    assert c["examiner"].get(f"/evidence/{ev.id}/download").status_code in (403, 404)

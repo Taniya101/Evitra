@@ -71,20 +71,28 @@ class Transition:
     precondition: Callable | None = None
     needs_reason: bool = False
     style: str = "primary"
+    confirm: str = ""            # consequence shown next to a required checkbox; empty = routine step
+    fix_hint: str = ""           # how to unblock it when the precondition fails
 
 
 TRANSITIONS = (
     Transition("verify_intake", "Mark intake verified", "submitted", "intake_verified", _is_custodian,
-               _has_verified_evidence),
+               _has_verified_evidence, fix_hint="evidence"),
     Transition("assign", "Confirm assignment", "intake_verified", "assigned", _is_custodian,
-               _needs_both_assigned),
+               _needs_both_assigned, fix_hint="assignments"),
     Transition("start_examination", "Start examination", "assigned", "under_examination", _examiner),
     Transition("submit_for_review", "Submit for peer review", "under_examination", "peer_review", _examiner),
-    Transition("approve_report", "Approve report", "peer_review", "report_approved", _reviewer),
+    Transition("approve_report", "Approve report", "peer_review", "report_approved", _reviewer,
+               confirm="Approving records that you reproduced and agree with the findings. The examiner and "
+                       "reviewer for this case can no longer be changed."),
     Transition("reject_report", "Return to examiner", "peer_review", "under_examination", _reviewer,
                needs_reason=True, style="danger"),
-    Transition("dispose", "Approve working-copy disposal", "report_approved", "disposed", _is_custodian),
-    Transition("close", "Close case", "disposed", "closed", _is_custodian),
+    Transition("dispose", "Approve working-copy disposal", "report_approved", "disposed", _is_custodian,
+               style="danger",
+               confirm="The encrypted working copies of this case's evidence will be destroyed and cannot be "
+                       "recovered from EviTra. The master copies held by the custodian are not affected."),
+    Transition("close", "Close case", "disposed", "closed", _is_custodian,
+               confirm="Closing makes the case read-only. Its audit history stays available to auditors."),
 )
 
 BY_NAME = {t.name: t for t in TRANSITIONS}
@@ -92,6 +100,11 @@ BY_NAME = {t.name: t for t in TRANSITIONS}
 
 def available(user, case) -> list[Transition]:
     return [t for t in TRANSITIONS if t.source == case.status and t.allowed(user, case)]
+
+
+def blocked_reason(t: Transition, case) -> str | None:
+    """Why an allowed step can't be taken yet (shown next to a disabled button)."""
+    return t.precondition(case) if t.precondition else None
 
 
 def apply(user, case, name: str, reason: str = "") -> Transition:
