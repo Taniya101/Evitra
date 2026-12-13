@@ -1,0 +1,13 @@
+{% if not output.image %}<p class="muted">{{ output.note }}</p>{% else %}
+<dl class="kv kv-compact">
+  <dt>Format</dt><dd>{{ output.format }} · {{ output.width }}×{{ output.height }} · {{ output.mode }}</dd>
+  {% if output.gps and output.gps.latitude is defined %}
+  <dt>GPS position</dt><dd class="mono">{{ output.gps.latitude }}, {{ output.gps.longitude }}
+    · <a href="https://www.openstreetmap.org/?mlat={{ output.gps.latitude }}&amp;mlon={{ output.gps.longitude }}#map=16/{{ output.gps.latitude }}/{{ output.gps.longitude }}" rel="noopener noreferrer" target="_blank">map ↗</a></dd>
+  {% endif %}
+</dl>
+<table class="grid-table compact"><thead><tr><th>EXIF tag</th><th>Value</th></tr></thead><tbody>
+  {% for k, v in output.exif.items() %}<tr><td>{{ k }}</td><td class="mono small">{{ v }}</td></tr>
+  {% else %}<tr class="empty-row"><td colspan="2">No EXIF data (often stripped by messaging apps).</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}

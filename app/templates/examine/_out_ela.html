@@ -1,0 +1,6 @@
+{% if not output.applicable %}<p class="muted">{{ output.note }}</p>{% else %}
+<p class="muted small">Re-saved at quality {{ output.quality }}; maximum difference {{ output.max_difference }}.
+Bright, sharply bounded regions that differ from their surroundings may have been edited after the last save.
+ELA is an indicator for the examiner — never proof on its own.</p>
+<img class="ela-img" src="data:image/png;base64,{{ output.ela_png_base64 }}" alt="Error level analysis map">
+{% endif %}

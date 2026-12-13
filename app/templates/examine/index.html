@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import panel, table, empty_row %}
+{% from "cases/_status.html" import status as status_badge with context %}
+{% block heading %}Examination{% endblock %}
+
+{% block content %}
+<div class="notice">Every tool runs in an isolated sandbox: a separate process with no network, no secrets,
+no file writes and hard CPU, memory and time limits. The working copy is decrypted and re-verified against
+its intake SHA-256 before each run.</div>
+
+{% call panel("Evidence items", items | length ~ " items") %}
+  {% call table(["Item", "Description", "Case status", "SHA-256", "Runs", ""]) %}
+    {% for e in items %}
+      <tr>
+        <td class="mono nowrap">{{ e.label }}</td>
+        <td>{{ e.description }}<br><span class="muted small">{{ e.file_signature }}</span></td>
+        <td>{{ status_badge(e.case.status) }}</td>
+        <td class="mono hash" title="{{ e.sha256 }}">{{ e.sha256[:16] }}…</td>
+        <td class="mono">{{ e.runs.count() }}</td>
+        <td><a class="btn btn-small {{ 'btn-primary' if can_run(current_user, e) }}" href="{{ url_for('examine.item', evidence_id=e.id) }}">{{ 'Examine' if can_run(current_user, e) else 'View' }}</a></td>
+      </tr>
+    {% else %}
+      {{ empty_row(6, "No evidence is assigned to you for examination or review.") }}
+    {% endfor %}
+  {% endcall %}
+{% endcall %}
+{% endblock %}

@@ -27,7 +27,7 @@ Every ✅ is backed by automated tests in `tests/`. This is a self-assessment, n
 | V2 Validation & Business Logic | ✅ | Server-side form validation; case workflow is a state machine — steps can't be skipped; four-eyes rule enforced in code |
 | V3 Web Frontend Security | ✅ | Strict CSP (no inline script/style), `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: no-referrer`, HSTS, `__Host-` cookie in production |
 | V4 API & Web Service | N/A | No public API yet |
-| V5 File Handling | ✅ / 🔜 | Size limit; random server-side names outside web root; magic-byte check; downloads only as attachments; no plaintext temp files. Parsing in an isolated sandbox arrives in step 5 |
+| V5 File Handling | ✅ | Size limit; random server-side names outside web root; magic-byte check; downloads only as attachments; no plaintext temp files; all parsing in a sandboxed worker with OS resource limits, no network and no secrets |
 | V6 Authentication | ✅ | Invite-only; Argon2id; ≥12-char passwords with common/contextual checks; mandatory TOTP with replay protection; lockout; generic errors; admin-issued recovery forces 2FA re-enrolment |
 | V7 Session Management | ✅ | Server-side, revocable sessions; only token hashes stored; new token after 2FA; idle + absolute timeouts; sign-out-everywhere; disabled users lose sessions instantly |
 | V8 Authorization | ✅ | Deny-by-default for every endpoint; role permissions + case assignment checked server-side; 404 for objects outside a user's scope (no ID probing) |

@@ -1,4 +1,5 @@
 """EviTra application factory."""
+import json
 import logging
 import os
 
@@ -49,19 +50,22 @@ def create_app(env: str | None = None) -> Flask:
     init_errors(app)
 
     from .admin import bp as admin_bp
+    from .analysis.routes import bp as examine_bp
     from .audit.routes import bp as audit_bp
     from .cases.routes import bp as cases_bp
     from .evidence.routes import bp as evidence_bp
     from .main import bp as main_bp
-    for blueprint in (main_bp, admin_bp, cases_bp, audit_bp, evidence_bp):
+    for blueprint in (main_bp, admin_bp, cases_bp, audit_bp, evidence_bp, examine_bp):
         app.register_blueprint(blueprint)
 
     from .audit import details_items
     from .audit.cli import register_cli as register_audit_cli
     app.add_template_filter(details_items, "details_items")
+    app.add_template_filter(json.loads, "fromjson")
     register_audit_cli(app)
 
     # Register every table with SQLAlchemy / migrations.
+    from .analysis import models as _analysis_models  # noqa: F401
     from .audit import models as _audit_models  # noqa: F401
     from .auth import models as _auth_models  # noqa: F401
     from .cases import models as _case_models  # noqa: F401

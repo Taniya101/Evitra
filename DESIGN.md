@@ -192,21 +192,27 @@ Items show **"Pending anchor"** until the transaction is confirmed. The app neve
 
 ## 8. Analysis tools
 
-All local, deterministic, and run in an isolated worker (see §10.3).
+All local, deterministic, and run in the sandboxed worker (§10.3). The web app never parses evidence itself.
 
-- Hashing (MD5, SHA-1, SHA-256)
-- File signature / magic-byte check (extension mismatch detection)
-- Metadata / EXIF extraction
-- Strings, URL and email extraction
-- Error Level Analysis (images)
-- OCR (Tesseract, local)
-- ClamAV and YARA scanning — **report-only**, never delete or quarantine (malware may be the evidence)
+| Tool | What it does |
+|---|---|
+| Metadata & EXIF | Format, dimensions, EXIF tags, camera, timestamps, GPS position (decimal) |
+| Strings & IOCs | ASCII + UTF-16 strings; URLs, emails, **UPI IDs**, IPv4, Indian phone numbers, Bitcoin and Ethereum addresses with offsets |
+| Entropy | Shannon entropy overall and per 64 KB block, with a chart — flags encrypted/packed regions |
+| Error Level Analysis | JPEG re-save difference map. Presented as an indicator, never proof |
+| YARA | Bundled rules (test signature, UPX, injection APIs, encoded PowerShell, ransom notes, credential stealers). Report-only: evidence is never quarantined or deleted |
 
-Every result stores: tool name, tool version, parameters, input hash, output hash, UTC timestamp.
+Planned: OCR (Tesseract) and ClamAV need external binaries, so they will run in a separate container worker.
 
-Examiner notes are **contemporaneous and append-only**: timestamped, can be added to, never edited.
+Every run stores: tool, tool version (including the YARA rule-set hash), parameters, input SHA-256,
+canonical JSON output and its SHA-256, duration, who ran it, and which sandbox layers were active.
+Before each run the working copy is decrypted, re-hashed and compared with the intake SHA-256.
 
----
+**Reproduction:** during peer review the assigned reviewer re-runs tools. If the tool version, settings
+and input match an earlier run, EviTra shows whether the output hash is identical ("Reproduced") or not.
+
+Examiner notes are **contemporaneous and append-only**: timestamped, hashed, and protected by database
+triggers — to correct a note, add a new one. Analysis runs are append-only the same way.
 
 ## 9. Receipts, verification, Section 63 data
 
@@ -250,14 +256,27 @@ Examiner notes are **contemporaneous and append-only**: timestamped, can be adde
 - **Deny by default:** every endpoint requires a signed-in user who passed 2FA unless it is on an
   explicit public list (sign-in, invite acceptance, Verify, health).
 
-### 10.3 Malicious files
+### 10.3 Malicious files and the analysis sandbox
 - Evidence is never executed, never served inline: `Content-Type: application/octet-stream`,
   `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`.
-- Analysis runs in a **separate worker** with no network access, read-only filesystem, non-root user,
-  and CPU / memory / time limits. Parsers (EXIF, image libraries) are the main attack surface —
-  e.g. ExifTool CVE-2021-22204, ImageTragick CVE-2016-3714.
-- Archives: limits on extracted size, nesting depth and file count (zip bombs).
-- Malware samples can be downloaded as password-protected archives to protect examiner machines.
+- Parsers (EXIF, image libraries) are the main attack surface — e.g. ExifTool CVE-2021-22204,
+  ImageTragick CVE-2016-3714. So every tool runs in a **fresh worker process** with layered containment:
+
+| Layer | Enforced by | What it stops |
+|---|---|---|
+| Separate process, empty environment, empty working directory, stdin/stdout only | OS | Access to keys, database, config, other evidence |
+| CPU, memory, file-size (0), open-file, process and core-dump limits | OS (`setrlimit`) | Infinite loops, memory bombs, writing files, fork bombs, evidence in core dumps |
+| Network namespace with no interfaces (where the kernel permits) | OS | Any network access |
+| Wall-clock timeout, 8 MB output cap, strict JSON parsing | Parent process | Hangs, output floods, malformed results |
+| Python audit hook | Worker | Sockets, subprocesses, file writes/deletes, native libraries (`ctypes`) |
+
+- The test suite runs deliberately hostile "tools" (CPU spin, memory bomb, network, subprocess, file write,
+  environment read, output flood, crash, native code) and proves each is contained — and re-runs them
+  with the audit hook **off** to prove the OS layers hold on their own.
+- Production hardening (step 9): run the worker in its own container with `--network none`, a read-only
+  filesystem, all capabilities dropped and a seccomp profile.
+- Archives: limits on extracted size, nesting depth and file count (zip bombs) — when archive tools are added.
+- Malware samples can be downloaded as password-protected archives to protect examiner machines (planned).
 
 ### 10.4 SQL injection
 - SQLAlchemy ORM / bound parameters only. No f-strings in SQL.

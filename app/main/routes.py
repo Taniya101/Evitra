@@ -54,12 +54,6 @@ def dashboard():
                  open_total=sum(v for k, v in counts.items() if k != "closed"))
 
 
-@bp.get("/examine")
-@require_permission("evidence:analyse")
-def examine():
-    return _page("examine", "main/examine.html")
-
-
 @bp.get("/review")
 @require_permission("reports:draft", "reports:review", "reports:read")
 def review():
