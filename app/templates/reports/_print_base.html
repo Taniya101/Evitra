@@ -8,6 +8,11 @@
 </head>
 <body>
   <p class="screen-only toolbar">Use your browser's <strong>Print</strong> (Ctrl/Cmd + P) and choose <strong>Save as PDF</strong>.</p>
+  {# The frame's footer repeats on every printed page and keeps text clear of the running line below. #}
+  <table class="frame"><tbody><tr><td>
   {% block body %}{% endblock %}
+  </td></tr></tbody><tfoot><tr><td><div class="frame-foot"></div></td></tr></tfoot></table>
+  {# Repeated at the foot of every printed page; the page number comes from print.css. #}
+  <div class="running" aria-hidden="true">{% block running %}{% endblock %}</div>
 </body>
 </html>

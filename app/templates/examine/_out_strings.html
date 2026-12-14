@@ -1,4 +1,4 @@
-<p class="muted small">{{ output.string_count }} strings (min length {{ output.min_length }}) in {{ output.scanned_bytes | filesizeformat }}{% if output.truncated_scan %} — first 64 MB only{% endif %}.</p>
+<p class="muted small">{{ output.string_count }} strings (min length {{ output.min_length }}) in {{ output.scanned_bytes | bytesize }}{% if output.truncated_scan %} — first 64 MB only{% endif %}.</p>
 {% set labels = {'url': 'URLs', 'email': 'Emails', 'upi_id': 'UPI IDs', 'ipv4': 'IPv4 addresses', 'phone_in': 'Indian phone numbers', 'bitcoin': 'Bitcoin addresses', 'ethereum': 'Ethereum addresses'} %}
 <table class="grid-table compact"><thead><tr><th>Indicator</th><th>Value</th><th>Offset</th></tr></thead><tbody>
   {% set ns = namespace(any=false) %}

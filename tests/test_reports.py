@@ -106,8 +106,39 @@ def test_print_and_section63(lab):
     _, c, case = lab
     write_report(c["examiner"], case.id)
     ev = Evidence.query.one()
-    printed = c["auditor"].get(f"/reports/case/{case.id}/print").data.decode()
+    printed = _text(c["auditor"].get(f"/reports/case/{case.id}/print"))
     assert "DRAFT" in printed and ev.sha256 in printed
-    s63 = c["auditor"].get(f"/reports/case/{case.id}/section63").data.decode()
+    assert "Not approved — this is a draft" in printed
+    s63 = _text(c["auditor"].get(f"/reports/case/{case.id}/section63"))
     assert ev.md5 in s63 and ev.sha1 in s63 and ev.sha256 in s63
     assert "not a certificate" in s63
+
+
+def _text(response) -> str:
+    """Page HTML with the hash break points (<wbr>) removed, so full hashes can be searched for."""
+    return response.data.decode().replace("<wbr>", "")
+
+
+def test_printed_report_names_the_approval_and_explains_its_hash(lab):
+    users, c, case = lab
+    write_report(c["examiner"], case.id)
+    c["examiner"].post(f"/cases/{case.id}/transition/submit_for_review")
+    c["reviewer"].post(f"/cases/{case.id}/transition/approve_report", data={"confirmed": "yes"})
+    db.session.refresh(case)
+    rev = case.report.latest
+    event = AuditEvent.query.filter_by(action="report.approved").one()
+    printed = _text(c["auditor"].get(f"/reports/case/{case.id}/print"))
+    assert f"{users['reviewer'].name} (reviewer), {event.created_at.strftime('%Y-%m-%d %H:%M:%S')} UTC" in printed
+    assert f"Audit log entry #{event.id}" in printed
+    assert rev.sha256 in printed and "not of this PDF" in printed
+    assert users["reviewer"].email not in printed          # the label's e-mail part is not printed
+    assert f"{case.case_number} · examination report v{rev.version}" in printed   # running footer
+
+
+def test_hashes_break_only_between_groups(lab):
+    _, c, case = lab
+    write_report(c["examiner"], case.id)
+    ev = Evidence.query.one()
+    html = c["auditor"].get(f"/reports/case/{case.id}/print").data.decode()
+    grouped = "<wbr>".join(ev.sha256[i:i + 8] for i in range(0, 64, 8))
+    assert f'<span class="hexwrap">{grouped}</span>' in html
