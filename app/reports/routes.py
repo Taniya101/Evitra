@@ -156,10 +156,26 @@ def printable(case_id: int):
     if not report or not report.latest:
         abort(404)
     rev = report.approved_revision or report.latest
+    approved = report.approved_revision_id == rev.id
     audit.record("report.printed", f"case:{case.id}", version=rev.version, sha256=rev.sha256)
     return render_template("reports/print.html", case=case, report=report, rev=rev, snap=json.loads(rev.snapshot),
-                           sections=SECTIONS, approved=report.approved_revision_id == rev.id,
+                           sections=SECTIONS, approved=approved,
+                           approval=_approval(case, rev) if approved else None,
                            printed_at=utcnow().strftime("%Y-%m-%d %H:%M:%S"))
+
+
+def _approval(case: Case, rev: ReportRevision) -> dict | None:
+    """Who approved this version and when, read from the audit log (the record of the act itself)."""
+    from ..audit.models import AuditEvent
+    events = (AuditEvent.query.filter_by(action="report.approved", target=f"case:{case.id}")
+              .order_by(AuditEvent.id.desc()).all())
+    for ev in events:
+        details = json.loads(ev.details or "{}")
+        if details.get("sha256") == rev.sha256:
+            name = ev.actor_label.split(" <", 1)[0]
+            return {"by": name, "role": ev.actor_role or "", "at": ev.created_at.strftime("%Y-%m-%d %H:%M:%S"),
+                    "event": ev.id}
+    return None
 
 
 @bp.get("/case/<int:case_id>/section63")

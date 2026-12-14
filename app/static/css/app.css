@@ -332,6 +332,7 @@ a.user-chip:hover { text-decoration: none; }
 .nowrap { white-space: nowrap; }
 .hash { color: var(--muted); white-space: nowrap; }
 .hash-full { word-break: break-all; }
+.hexwrap { word-break: normal; overflow-wrap: normal; }   /* breaks only between groups of 8 */
 .details { color: var(--muted); max-width: 280px; word-break: break-word; }
 .filter-form { display: flex; gap: 6px; }
 .filter-form .input-search { width: 190px; }

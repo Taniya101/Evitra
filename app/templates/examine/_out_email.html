@@ -19,7 +19,7 @@
 <ul class="plain-list mono small">{% for u in output.urls %}<li>{{ u }}</li>{% endfor %}</ul>{% endif %}
 {% if output.attachments %}<p class="side-group">Attachments</p>
 <table class="grid-table compact"><thead><tr><th>File</th><th>Type</th><th>Size</th><th>SHA-256</th></tr></thead><tbody>
-  {% for a in output.attachments %}<tr><td>{{ a.filename }}</td><td class="small">{{ a.type }}</td><td class="mono small">{{ a.size | filesizeformat }}</td>
+  {% for a in output.attachments %}<tr><td>{{ a.filename }}</td><td class="small">{{ a.type }}</td><td class="mono small">{{ a.size | bytesize }}</td>
   <td class="mono small"><span class="hash-cell">{{ a.sha256 | seal(12) }}{{ a.sha256[:16] }}…</span></td></tr>{% endfor %}
 </tbody></table>{% endif %}
 {% endif %}

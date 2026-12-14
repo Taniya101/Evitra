@@ -1,4 +1,4 @@
-<p class="muted small">Showing {{ output.length }} bytes from offset {{ output.offset }} of {{ output.file_size | filesizeformat }}. Change the offset next to the tool and run again to move.</p>
+<p class="muted small">Showing {{ output.length }} bytes from offset {{ output.offset }} of {{ output.file_size | bytesize }}. Change the offset next to the tool and run again to move.</p>
 <pre class="hexdump mono small">{% for r in output.rows %}{{ '%08x' | format(r.o) }}  {{ '%-47s' | format(r.h) }}  {{ r.a }}
 {% endfor %}</pre>
 <p class="muted small">Last 32 bytes: <span class="mono">{{ output.tail_hex }}</span></p>

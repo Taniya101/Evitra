@@ -67,6 +67,9 @@ def create_app(env: str | None = None) -> Flask:
     app.add_template_filter(json.loads, "fromjson")
     from .seal import seal
     app.add_template_filter(seal, "seal")
+    from .formatting import bytesize, hexwrap
+    app.add_template_filter(hexwrap, "hexwrap")
+    app.add_template_filter(bytesize, "bytesize")
     register_audit_cli(app)
     from .demo import register_cli as register_demo_cli
     register_demo_cli(app)

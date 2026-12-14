@@ -41,7 +41,7 @@
         <dt>Version</dt><dd>{{ rev.version }} of {{ report.revisions | length }}</dd>
         <dt>Saved by</dt><dd>{{ rev.author.name }}</dd>
         <dt>Saved (UTC)</dt><dd class="mono small">{{ rev.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</dd>
-        <dt>SHA-256</dt><dd class="mono small hash-full">{{ rev.sha256 | seal(14) }}{{ rev.sha256 }}</dd>
+        <dt>SHA-256</dt><dd class="mono small hash-full">{{ rev.sha256 | seal(14) }}{{ rev.sha256 | hexwrap }}</dd>
       </dl>
       {% endcall %}
       {% if report.revisions | length > 1 %}
@@ -56,7 +56,7 @@
 
   {% call panel("Evidence examined", snap.evidence | length ~ " items · frozen in this version") %}
     {% call table(["Item", "Description", "SHA-256", "Acquisition"]) %}
-      {% for e in snap.evidence %}<tr><td class="mono nowrap">{{ e.item }}</td><td>{{ e.description }}<br><span class="muted small">{{ e.filename }} · {{ e.size | filesizeformat }}</span></td>
+      {% for e in snap.evidence %}<tr><td class="mono nowrap">{{ e.item }}</td><td>{{ e.description }}<br><span class="muted small">{{ e.filename }} · {{ e.size | bytesize }}</span></td>
         <td class="mono small"><span class="hash-cell">{{ e.sha256 | seal(12) }}{{ e.sha256[:24] }}…</span></td><td class="small">{{ e.acquisition }} · {{ e.imaging_tool }}</td></tr>
       {% else %}{{ empty_row(4, "No evidence.") }}{% endfor %}
     {% endcall %}

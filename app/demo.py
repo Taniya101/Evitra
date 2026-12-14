@@ -9,6 +9,7 @@ is written to the audit chain — so the demo shows the real system working.
 import hashlib
 import io
 import secrets
+from datetime import timedelta
 
 import click
 import pyotp
@@ -204,6 +205,13 @@ CASES = [
 
 # ---------------------------------------------------------------- helpers
 
+def _acquired_at(case, item_number):
+    """A plausible imaging time: a day or two before the evidence reaches the lab, a little apart per item.
+    It is a value the submitter types in, so dating it earlier is realistic. Audit times are always real."""
+    return (utcnow() - timedelta(days=1 + case.id % 3, hours=3)
+            + timedelta(minutes=17 * (item_number - 1))).replace(second=0, microsecond=0)
+
+
 def _add_evidence(case, submitter, description, filename, data, tool) -> Evidence:
     stored = storage.store_encrypted(io.BytesIO(data), current_app.config["EVIDENCE_DIR"])
     description_sig, mismatch = signatures.detect(stored.head, filename)
@@ -211,7 +219,7 @@ def _add_evidence(case, submitter, description, filename, data, tool) -> Evidenc
     ev = Evidence(case_id=case.id, item_number=n, description=description, original_filename=filename,
                   size_bytes=stored.size, md5=stored.md5, sha1=stored.sha1, sha256=stored.sha256,
                   client_sha256=stored.sha256, acquisition_algorithm="sha256", acquisition_hash=stored.sha256,
-                  imaging_tool=tool, acquired_at=utcnow(), stored_name=stored.stored_name,
+                  imaging_tool=tool, acquired_at=_acquired_at(case, n), stored_name=stored.stored_name,
                   key_wrapped=crypto.encrypt(stored.key.hex(), f"evidence:{stored.stored_name}"),
                   file_signature=(description_sig + (" — extension mismatch" if mismatch else ""))[:80],
                   submitted_by_id=submitter.id, status="hash_verified")

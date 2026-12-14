@@ -1,11 +1,11 @@
 {% if not output.is_archive %}<p class="muted">{{ output.note }}</p>{% else %}
 <div class="result {{ 'result-bad' if output.findings else 'result-ok' }}">
   <p class="result-title">{% if output.findings %}{{ output.findings | length }} finding{{ 's' if output.findings | length != 1 }}{% else %}Nothing suspicious in the listing{% endif %}</p>
-  <p class="small">{{ output.container or 'ZIP archive' }} · {{ output.entry_count }} entries · {{ output.compressed_total | filesizeformat }} expands to {{ output.uncompressed_total | filesizeformat }} (ratio {{ output.ratio }}:1). Listed only — nothing was extracted.</p>
+  <p class="small">{{ output.container or 'ZIP archive' }} · {{ output.entry_count }} entries · {{ output.compressed_total | bytesize }} expands to {{ output.uncompressed_total | bytesize }} (ratio {{ output.ratio }}:1). Listed only — nothing was extracted.</p>
   {% if output.findings %}<ul class="plain-list small">{% for f in output.findings[:15] %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
 </div>
 <table class="grid-table compact"><thead><tr><th>Name</th><th>Size</th><th>Ratio</th><th>Modified</th><th>Flags</th></tr></thead><tbody>
-{% for e in output.entries[:300] %}<tr class="{{ 'row-flag' if e.flags }}"><td class="mono small">{{ e.name }}</td><td class="mono small">{{ e.size | filesizeformat }}</td><td class="mono small">{{ e.ratio }}</td><td class="mono small nowrap">{{ e.modified }}</td>
+{% for e in output.entries[:300] %}<tr class="{{ 'row-flag' if e.flags }}"><td class="mono small">{{ e.name }}</td><td class="mono small">{{ e.size | bytesize }}</td><td class="mono small">{{ e.ratio }}</td><td class="mono small nowrap">{{ e.modified }}</td>
 <td>{% for f in e.flags %}<span class="badge badge-bad">{{ f }}</span> {% endfor %}</td></tr>{% endfor %}
 </tbody></table>
 {% endif %}

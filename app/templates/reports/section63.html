@@ -1,5 +1,6 @@
 {% extends "reports/_print_base.html" %}
 {% block title %}{{ case.case_number }} — Section 63 certificate data{% endblock %}
+{% block running %}{{ case.case_number }} · Section 63 certificate data · not a certificate{% endblock %}
 {% block body %}
 <header class="doc-head">
   <div class="brand"><img src="{{ url_for('static', filename='img/logo-mark.svg') }}" alt="" width="28" height="28"> EviTra</div>
@@ -20,12 +21,12 @@ independently and complete and sign the prescribed form.</p>
 <table class="facts">
   <tr><th>Description</th><td>{{ e.description }}</td></tr>
   <tr><th>File name</th><td>{{ e.original_filename }}</td></tr>
-  <tr><th>Size</th><td>{{ e.size_bytes }} bytes</td></tr>
+  <tr><th>Size</th><td>{{ e.size_bytes | bytesize(exact=True) }}</td></tr>
   <tr><th>Type (by signature)</th><td>{{ e.file_signature }}</td></tr>
   <tr><th>Acquired with</th><td>{{ e.imaging_tool }}, {{ e.acquired_at.strftime('%Y-%m-%d %H:%M:%S') }} UTC</td></tr>
-  <tr><th>MD5</th><td class="mono">{{ e.md5 }}</td></tr>
-  <tr><th>SHA-1</th><td class="mono">{{ e.sha1 }}</td></tr>
-  <tr><th>SHA-256</th><td class="mono">{{ e.sha256 }}</td></tr>
+  <tr><th>MD5</th><td class="mono">{{ e.md5 | hexwrap }}</td></tr>
+  <tr><th>SHA-1</th><td class="mono">{{ e.sha1 | hexwrap }}</td></tr>
+  <tr><th>SHA-256</th><td class="mono">{{ e.sha256 | hexwrap }}</td></tr>
   <tr><th>Acquisition hash check</th><td>{{ e.acquisition_label }} from the imaging log matched the received file</td></tr>
   <tr><th>Current status</th><td>{{ e.status_label }}</td></tr>
 </table>
